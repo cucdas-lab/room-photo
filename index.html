@@ -62,6 +62,21 @@
   .cur .room.multi { font-size:26px; word-break:break-all; }
   table.t { width:100%; border-collapse:collapse; font-size:13px; }
   table.t td { border-bottom:1px solid var(--line); padding:6px 4px; }
+  .planbox { position:relative; height:360px; overflow:hidden; background:#fff; border:1px solid var(--line); border-radius:8px; touch-action:none; margin-top:8px; }
+  .planbox img { position:absolute; left:0; top:0; transform-origin:0 0; max-width:none; user-select:none; -webkit-user-drag:none; pointer-events:none; }
+  .planbox .msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; color:var(--sub); font-size:14px; padding:20px; }
+  .pin { position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%; background:#e53935; border:3px solid #fff; box-shadow:0 0 0 2px #e53935, 0 1px 4px rgba(0,0,0,.5); pointer-events:none; }
+  .rmark { position:absolute; width:30px; height:30px; margin:-15px 0 0 -15px; border:3px solid #1e88e5; border-radius:50%; pointer-events:none; }
+  .planbar { display:flex; gap:6px; margin-top:6px; }
+  .planbar .btn { flex:1; min-height:40px; padding:6px; font-size:14px; }
+  .pinfo { font-size:13px; color:var(--sub); margin-top:6px; }
+  .pinfo b.ok { color:var(--ok); } .pinfo b.no { color:var(--warn); }
+  .ph .loc { position:absolute; bottom:22px; left:4px; font-size:12px; }
+  .prow { display:flex; gap:8px; align-items:center; border-bottom:1px solid var(--line); padding:6px 0; }
+  .prow canvas { width:80px; border:1px solid var(--line); flex:none; }
+  .prow .pn { width:34px; font-size:13px; color:var(--sub); flex:none; }
+  .prow select { font-size:15px; padding:6px; }
+  .res { font-size:13px; line-height:1.5; border-bottom:1px solid var(--line); padding:6px 0; word-break:break-all; }
   .viewer { position:fixed; inset:0; background:rgba(0,0,0,.92); z-index:30; display:flex; flex-direction:column; }
   .viewer img { flex:1; min-height:0; object-fit:contain; width:100%; }
   .viewer .bar { color:#fff; padding:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:14px; word-break:break-all; }
@@ -107,6 +122,19 @@
       <label class="f">호실 검색</label>
       <input type="search" id="q" placeholder="예: 305, L0305" inputmode="search" autocomplete="off">
       <div class="results" id="qres"></div>
+    </div>
+
+    <div class="card hidden" id="planCard">
+      <h2 id="planTitle">도면</h2>
+      <div class="planbox" id="planBox"><img id="planImg" alt=""><div class="msg hidden" id="planMsg"></div></div>
+      <div class="planbar">
+        <button class="btn" id="pzIn">＋</button>
+        <button class="btn" id="pzOut">－</button>
+        <button class="btn" id="pzFit">전체</button>
+        <button class="btn" id="pinClear">핀 지우기</button>
+      </div>
+      <div class="planbar"><button class="btn" id="pinSaveRoom">현재 핀을 이 호실 위치로 저장</button></div>
+      <div class="pinfo" id="pinInfo"></div>
     </div>
 
     <div class="card">
@@ -170,6 +198,32 @@
       <button class="btn" style="width:100%;margin-top:8px" id="codesSave">건물 코드 저장</button>
     </div>
     <div class="card">
+      <h2>도면 등록 (PDF)</h2>
+      <div class="muted">
+        여러 페이지 PDF를 불러와 페이지마다 건물·층을 지정합니다. 같은 건물·층을 다시 등록하면 기존 도면을 대체합니다(도면 수정 시 바뀐 페이지만 지정).<br>
+        도면의 실번호(예: 8106호, 305)를 읽어 호실 위치를 자동 등록합니다. 먼저 호실 목록 CSV를 불러와야 합니다.<br>
+        PDF는 휴대폰 안에서만 처리되며 외부로 전송되지 않습니다.
+      </div>
+      <input type="file" id="pdfIn" accept="application/pdf,.pdf" class="hidden">
+      <button class="btn main" style="width:100%;margin-top:10px" id="pdfBtn">도면 PDF 선택</button>
+      <div id="pdfBox" class="hidden" style="margin-top:10px">
+        <div class="muted" id="pdfInfo"></div>
+        <div class="row" style="margin-top:8px">
+          <div><label class="f">건물</label><select id="pbB"></select></div>
+          <div><label class="f">시작 층</label><select id="pbF"></select></div>
+          <div><label class="f">시작 쪽</label><select id="pbP"></select></div>
+        </div>
+        <button class="btn" style="width:100%;margin-top:8px" id="pbApply">시작 쪽부터 아래층→위층 순서로 지정</button>
+        <div id="pdfPages" style="margin-top:8px"></div>
+        <button class="btn main" style="width:100%;margin-top:10px" id="pdfReg">지정한 페이지 등록</button>
+        <div id="pdfResult" style="margin-top:8px"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>등록된 도면</h2>
+      <div id="planList" class="muted"></div>
+    </div>
+    <div class="card">
       <h2>저장 공간</h2>
       <div class="muted" id="storeInfo"></div>
       <div class="muted" style="margin-top:6px">
@@ -182,12 +236,12 @@
 
 <div class="toast" id="toast"></div>
 <div class="viewer hidden" id="viewer">
-  <div class="bar"><span id="vName"></span><button id="vClose">닫기</button></div>
+  <div class="bar"><span id="vName"></span><span style="display:flex;gap:6px"><button id="vLoc" class="hidden">위치</button><button id="vClose">닫기</button></span></div>
   <img id="vImg" alt="">
 </div>
 
 <script>
-const APP_VER = 'v1.04';
+const APP_VER = 'v1.05';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
@@ -203,10 +257,11 @@ function toast(msg, ms = 2200) {
 let db;
 function openDB() {
   return new Promise((res, rej) => {
-    const r = indexedDB.open('roomPhotoDB', 1);
+    const r = indexedDB.open('roomPhotoDB', 2);
     r.onupgradeneeded = () => {
-      const s = r.result.createObjectStore('photos', { keyPath: 'id', autoIncrement: true });
-      s.createIndex('date', 'date');
+      const d = r.result;
+      if (!d.objectStoreNames.contains('photos')) d.createObjectStore('photos', { keyPath: 'id', autoIncrement: true }).createIndex('date', 'date');
+      if (!d.objectStoreNames.contains('plans')) d.createObjectStore('plans', { keyPath: 'key' });   // 층별 도면
     };
     r.onsuccess = () => { db = r.result; res(); };
     r.onerror = () => rej(r.error);
@@ -216,6 +271,11 @@ function tx(mode) { return db.transaction('photos', mode).objectStore('photos');
 function dbAll() { return new Promise((res, rej) => { const r = tx('readonly').getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 function dbAdd(o) { return new Promise((res, rej) => { const r = tx('readwrite').add(o); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 function dbPut(o) { return new Promise((res, rej) => { const r = tx('readwrite').put(o); r.onsuccess = () => res(); r.onerror = () => rej(r.error); }); }
+function preq(mode, fn) { return new Promise((res, rej) => { const r = fn(db.transaction('plans', mode).objectStore('plans')); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+const pGet = k => preq('readonly', s => s.get(k));
+const pAll = () => preq('readonly', s => s.getAll());
+const pPut = o => preq('readwrite', s => s.put(o));
+const pDel = k => preq('readwrite', s => s.delete(k));
 function dbDel(id) { return new Promise((res, rej) => { const r = tx('readwrite').delete(id); r.onsuccess = () => res(); r.onerror = () => rej(r.error); }); }
 
 /* ---------- 호실 목록 ---------- */
@@ -344,6 +404,7 @@ function renderCur() {
   $('nextName').textContent = k ? '다음 파일명: ' + makeName(k, dateStr(), peekSeq(k, dateStr())) : '';
   const list = roomsOf(st.b, st.f), i = list.findIndex(r => r.room === st.r);
   $('prevR').disabled = i <= 0; $('nextR').disabled = i < 0 || i >= list.length - 1;
+  planSync();
 }
 $('selB').onchange = e => { st.b = e.target.value; st.f = ''; st.r = ''; st.rs = []; renderPick(); };
 $('selF').onchange = e => { st.f = e.target.value; st.r = ''; st.rs = []; renderPick(); };
@@ -389,6 +450,194 @@ $('qres').onclick = e => {
   renderPick(); toast(r.room + ' 선택');
 };
 
+/* ---------- 도면 (촬영 화면) ---------- */
+const PLAN_MAX = 4000;   // 등록 도면 이미지 긴 변(px)
+const LOC_MAX = 3000;    // 사진별 위치 도면 긴 변(px)
+const planKeyOf = (b, f) => b + '|' + f;
+let plan = null, planUrl = null, planBmp = null, planKeyLoaded = null, lastFocus = null, needFit = false;
+const view = { s: 1, tx: 0, ty: 0, fit: 1 };
+let pinEl = null, markEls = [];
+
+async function planSync(force) {
+  if (!db) return;
+  const key = st.b && st.f ? planKeyOf(st.b, st.f) : null;
+  $('planCard').classList.toggle('hidden', !key);
+  if (!key) return;
+  if (force || key !== planKeyLoaded) {
+    planKeyLoaded = key;
+    const p = await pGet(key);
+    if (planKeyLoaded !== key) return;
+    plan = p || null;
+    if (planUrl) URL.revokeObjectURL(planUrl);
+    planUrl = null; if (planBmp && planBmp.close) planBmp.close(); planBmp = null;
+    if (!force) { st.pin = null; lastFocus = null; }
+    $('planTitle').textContent = `도면 · ${st.b} ${floorLabel(st.f)}`;
+    if (plan) {
+      $('planMsg').classList.add('hidden');
+      $('planImg').classList.remove('hidden');
+      $('planImg').style.width = plan.w + 'px'; $('planImg').style.height = plan.h + 'px';
+      $('planImg').src = planUrl = URL.createObjectURL(plan.img);
+      fitView();
+    } else {
+      $('planImg').classList.add('hidden'); $('planImg').removeAttribute('src');
+      $('planMsg').textContent = '이 층의 도면이 등록되지 않았습니다. 설정 탭에서 도면 PDF를 등록하세요.';
+      $('planMsg').classList.remove('hidden');
+    }
+  }
+  // 호실을 바꾸면 도면이 그 호실로 이동하고 핀을 호실 위치에 둠
+  if (plan && !st.multi && st.r !== lastFocus) {
+    lastFocus = st.r;
+    const rp = plan.rooms && plan.rooms[st.r];
+    if (rp) { st.pin = { x: rp.x, y: rp.y }; focusAt(rp.x, rp.y); } else st.pin = null;
+    saveSt();
+  }
+  drawMarks();
+}
+function boxSize() { const b = $('planBox'); return { w: b.clientWidth, h: b.clientHeight }; }
+function applyView() { $('planImg').style.transform = `translate(${view.tx}px,${view.ty}px) scale(${view.s})`; drawMarks(); }
+function fitView() {
+  if (!plan) return;
+  const { w, h } = boxSize();
+  if (!w) { needFit = true; return; }
+  needFit = false;
+  view.fit = view.s = Math.min(w / plan.w, h / plan.h);
+  view.tx = (w - plan.w * view.s) / 2; view.ty = (h - plan.h * view.s) / 2;
+  applyView();
+}
+function zoomAt(f, cx, cy) {
+  const ns = Math.min(Math.max(view.s * f, view.fit * 0.8), view.fit * 25);
+  const k = ns / view.s;
+  view.tx = cx - (cx - view.tx) * k; view.ty = cy - (cy - view.ty) * k; view.s = ns; applyView();
+}
+function focusAt(x, y) {
+  if (!plan) return;
+  const { w, h } = boxSize();
+  if (!w) { needFit = true; return; }
+  view.s = Math.max(view.s, view.fit * 3);
+  view.tx = w / 2 - x * plan.w * view.s; view.ty = h / 2 - y * plan.h * view.s; applyView();
+}
+const toScreen = (x, y) => [view.tx + x * plan.w * view.s, view.ty + y * plan.h * view.s];
+function drawMarks() {
+  const box = $('planBox');
+  markEls.forEach(e => e.remove()); markEls = [];
+  if (pinEl) { pinEl.remove(); pinEl = null; }
+  if (plan) {
+    const targets = st.multi ? st.rs : (st.r ? [st.r] : []);
+    for (const r of targets) {
+      const rp = plan.rooms && plan.rooms[r]; if (!rp) continue;
+      const [sx, sy] = toScreen(rp.x, rp.y);
+      const m = document.createElement('div'); m.className = 'rmark'; m.style.left = sx + 'px'; m.style.top = sy + 'px';
+      box.appendChild(m); markEls.push(m);
+    }
+    if (st.pin) {
+      const [sx, sy] = toScreen(st.pin.x, st.pin.y);
+      pinEl = document.createElement('div'); pinEl.className = 'pin'; pinEl.style.left = sx + 'px'; pinEl.style.top = sy + 'px';
+      box.appendChild(pinEl);
+    }
+  }
+  const info = $('pinInfo');
+  if (!plan) info.innerHTML = '위치: <b class="no">도면 없음</b> (사진만 저장)';
+  else if (st.pin) info.innerHTML = '위치: <b class="ok">지정됨</b> — 촬영하면 이 층 도면에 핀을 표시해 함께 저장합니다.';
+  else info.innerHTML = '위치: <b class="no">미지정</b> — 도면을 눌러 촬영 위치를 지정하세요.';
+  $('pinSaveRoom').disabled = !(plan && st.pin && !st.multi && st.r);
+  $('pinSaveRoom').textContent = st.r && !st.multi ? `현재 핀을 ${st.r} 위치로 저장` : '현재 핀을 호실 위치로 저장';
+}
+// 터치: 한 손가락 = 이동, 두 손가락 = 확대/축소, 짧게 누름 = 핀 지정
+(() => {
+  const box = $('planBox'), pts = new Map();
+  let start = null, moved = false, pinch = null;
+  box.addEventListener('pointerdown', e => {
+    if (!plan) return;
+    box.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) { start = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, t: Date.now() }; moved = false; }
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: view.s }; moved = true;
+    }
+  });
+  box.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const r = box.getBoundingClientRect();
+    if (pts.size === 2 && pinch) {
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      zoomAt(pinch.s * d / pinch.d / view.s, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+    } else if (pts.size === 1 && start) {
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (Math.hypot(dx, dy) > 8) moved = true;
+      if (moved) { view.tx = start.tx + dx; view.ty = start.ty + dy; applyView(); }
+    }
+  });
+  const up = e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    if (pts.size === 1) { const [a] = [...pts.values()]; start = { x: a.x, y: a.y, tx: view.tx, ty: view.ty, t: Date.now() }; pinch = null; return; }
+    if (pts.size === 0) {
+      if (!moved && start && Date.now() - start.t < 600) {
+        const r = box.getBoundingClientRect();
+        tapAt(e.clientX - r.left, e.clientY - r.top);
+      }
+      start = null; pinch = null;
+    }
+  };
+  box.addEventListener('pointerup', up);
+  box.addEventListener('pointercancel', e => { pts.delete(e.pointerId); start = null; pinch = null; });
+  box.addEventListener('wheel', e => { if (!plan) return; e.preventDefault(); const r = box.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+})();
+function tapAt(sx, sy) {
+  const x = (sx - view.tx) / (plan.w * view.s), y = (sy - view.ty) / (plan.h * view.s);
+  if (x < 0 || y < 0 || x > 1 || y > 1) return;
+  st.pin = { x, y };
+  // 누른 곳 근처(화면 45px 이내)에 등록된 호실이 있으면 그 호실을 선택
+  let best = null, bd = 45;
+  for (const r of roomsOf(st.b, st.f)) {
+    const rp = plan.rooms && plan.rooms[r.room]; if (!rp) continue;
+    const [px, py] = toScreen(rp.x, rp.y), d = Math.hypot(px - sx, py - sy);
+    if (d < bd) { bd = d; best = r.room; }
+  }
+  if (best && !st.multi && best !== st.r) {
+    st.r = best; lastFocus = best; $('selR').value = best; toast(best + ' 선택');
+  } else if (best && st.multi && !st.rs.includes(best)) {
+    if (st.rs.length < MAXM) { st.rs.push(best); toast(best + ' 추가'); renderPick(); return; }
+  }
+  saveSt(); renderCur();
+}
+$('pzIn').onclick = () => { const { w, h } = boxSize(); zoomAt(1.6, w / 2, h / 2); };
+$('pzOut').onclick = () => { const { w, h } = boxSize(); zoomAt(1 / 1.6, w / 2, h / 2); };
+$('pzFit').onclick = fitView;
+$('pinClear').onclick = () => { st.pin = null; saveSt(); drawMarks(); };
+$('pinSaveRoom').onclick = async () => {
+  if (!plan || !st.pin || !st.r) return;
+  plan.rooms = plan.rooms || {};
+  plan.rooms[st.r] = { x: st.pin.x, y: st.pin.y, m: 1 };   // m: 직접 지정
+  await pPut(plan); drawMarks(); toast(st.r + ' 위치 저장');
+};
+
+// 위치 도면 이미지: 층 도면 전체 + 핀 + 상단 정보
+async function makeLocImg(pl, pin, label, bmp) {
+  const own = !bmp;
+  if (own) bmp = await createImageBitmap(pl.img);
+  const r = Math.min(1, LOC_MAX / Math.max(pl.w, pl.h));
+  const W = Math.round(pl.w * r), H = Math.round(pl.h * r);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(bmp, 0, 0, W, H);
+  if (own && bmp.close) bmp.close();
+  const px = pin.x * W, py = pin.y * H, R = Math.max(12, W * 0.008);
+  g.lineWidth = Math.max(3, R * 0.35);
+  g.strokeStyle = 'rgba(229,57,53,.9)'; g.beginPath(); g.arc(px, py, R * 2.6, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = 'rgba(229,57,53,.6)'; g.strokeStyle = '#fff'; g.beginPath(); g.arc(px, py, R * 0.8, 0, Math.PI * 2); g.fill(); g.stroke();
+  const fs = Math.max(18, Math.round(W * 0.013));
+  g.font = `bold ${fs}px sans-serif`;
+  const tw = g.measureText(label).width;
+  g.fillStyle = 'rgba(255,255,255,.92)'; g.fillRect(0, 0, tw + fs * 1.2, fs * 1.8);
+  g.fillStyle = '#c62828'; g.textBaseline = 'middle'; g.fillText(label, fs * 0.6, fs * 0.9);
+  return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
+}
+const locName = n => n.replace(/\.jpg$/i, '') + '_도면.jpg';
+
 /* ---------- 날짜·파일명 ---------- */
 function todayISO() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
 $('dt').value = todayISO();
@@ -429,17 +678,25 @@ $('cam').onchange = async () => {
   const f = $('cam').files[0]; $('cam').value = ''; if (!f) return;
   const room = curKey(), ymd = dateStr();
   if (!room) { toast('호실을 선택하세요'); return; }
+  toast('저장 중…', 10000);
   const seq = takeSeq(room, ymd);
   const name = makeName(room, ymd, seq);
   try {
     const thumb = await makeThumb(f);
-    await dbAdd({ name, room, date: ymd, seq, ts: Date.now(), sent: false, type: f.type || 'image/jpeg', blob: f, thumb });
+    let pin = null, planKey = null, locImg = null;
+    if (plan && st.pin) {
+      pin = { x: st.pin.x, y: st.pin.y }; planKey = plan.key;
+      if (!planBmp) planBmp = await createImageBitmap(plan.img);
+      const d = `${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6)}`;
+      locImg = await makeLocImg(plan, pin, `${room}  ${d}  ${name}`, planBmp);
+    }
+    await dbAdd({ name, room, date: ymd, seq, ts: Date.now(), sent: false, type: f.type || 'image/jpeg', blob: f, thumb, pin, planKey, locImg });
   } catch (e) { toast('저장 실패: ' + (e && e.message || e), 4000); return; }
   $('lastImg').src = URL.createObjectURL(f);
   $('lastName').textContent = '저장됨: ' + name;
   $('lastBox').classList.remove('hidden');
   renderCur(); updateCount();
-  toast('저장: ' + name);
+  toast('저장: ' + name + (plan && st.pin ? ' (+위치 도면)' : ''));
 };
 
 /* ---------- 목록 ---------- */
@@ -466,7 +723,7 @@ async function renderList() {
      <div class="grid">${byRoom[room].map(p => {
        const u = URL.createObjectURL(imgOf(p)); urls.push(u);
        return `<div class="ph${selected.has(p.id) ? ' sel' : ''}" data-id="${p.id}">
-         <img src="${u}" loading="lazy" alt=""><div class="ck"></div>${p.sent ? '<div class="sent">전송</div>' : ''}${p.blob ? '' : '<div class="only">썸네일</div>'}
+         <img src="${u}" loading="lazy" alt=""><div class="ck"></div>${p.sent ? '<div class="sent">전송</div>' : ''}${p.blob ? '' : '<div class="only">썸네일</div>'}${p.pin ? '<div class="loc">📍</div>' : ''}
          <div class="nm">${p.name}</div></div>`;
      }).join('')}</div>`).join('');
   updSel();
@@ -493,8 +750,25 @@ $('gallery').addEventListener('touchstart', e => {
 }, { passive: true });
 ['touchend', 'touchmove', 'touchcancel'].forEach(ev => $('gallery').addEventListener(ev, () => clearTimeout(pressT), { passive: true }));
 $('gallery').addEventListener('contextmenu', e => { if (e.target.closest('.ph')) e.preventDefault(); });
-function openViewer(p) { $('vImg').src = URL.createObjectURL(p.blob || p.thumb); $('vName').textContent = p.name + (p.blob ? '' : ' (원본 삭제됨 · 썸네일)'); $('viewer').classList.remove('hidden'); }
-$('vClose').onclick = () => { URL.revokeObjectURL($('vImg').src); $('viewer').classList.add('hidden'); };
+let vCur = null, vLocMode = false;
+function vShow(blob) { if ($('vImg').src) URL.revokeObjectURL($('vImg').src); $('vImg').src = URL.createObjectURL(blob); }
+function openViewer(p) {
+  vCur = p; vLocMode = false; vShow(p.blob || p.thumb);
+  $('vName').textContent = p.name + (p.blob ? '' : ' (원본 삭제됨 · 썸네일)');
+  $('vLoc').classList.toggle('hidden', !p.pin); $('vLoc').textContent = '위치';
+  $('viewer').classList.remove('hidden');
+}
+$('vLoc').onclick = async () => {
+  const p = vCur; if (!p || !p.pin) return;
+  vLocMode = !vLocMode; $('vLoc').textContent = vLocMode ? '사진' : '위치';
+  if (!vLocMode) { vShow(p.blob || p.thumb); return; }
+  if (p.locImg) { vShow(p.locImg); return; }
+  // 원본만 삭제한 사진: 현재 등록된 도면에 핀 좌표로 다시 그려 표시
+  const pl = p.planKey && await pGet(p.planKey);
+  if (!pl) { toast('해당 층 도면이 없습니다'); vLocMode = false; $('vLoc').textContent = '위치'; return; }
+  vShow(await makeLocImg(pl, p.pin, p.name + ' (현재 도면 기준)'));
+};
+$('vClose').onclick = () => { URL.revokeObjectURL($('vImg').src); $('vImg').removeAttribute('src'); $('viewer').classList.add('hidden'); };
 
 $('selAll').onclick = () => { shown().forEach(p => selected.add(p.id)); updSel(); };
 $('selNone').onclick = () => { selected.clear(); updSel(); };
@@ -506,11 +780,20 @@ function selOrig() {
   if (ok.length < all.length) toast(`원본이 없는 ${all.length - ok.length}장은 제외합니다`, 3000);
   return ok;
 }
+// 내보낼 파일: 사진 + 위치 도면
+function entries(list) {
+  const out = [];
+  for (const p of list) {
+    out.push({ name: p.name, blob: p.blob, ts: p.ts });
+    if (p.locImg) out.push({ name: locName(p.name), blob: p.locImg, ts: p.ts });
+  }
+  return out;
+}
 async function markSent(list) { for (const p of list) { p.sent = true; await dbPut(p); } }
 
 $('shareBtn').onclick = async () => {
   const list = selOrig(); if (!list.length) return;
-  const files = list.map(p => new File([p.blob], p.name, { type: 'image/jpeg' }));
+  const files = entries(list).map(e => new File([e.blob], e.name, { type: 'image/jpeg' }));
   if (!navigator.canShare || !navigator.canShare({ files })) {
     toast('이 브라우저에서는 공유가 안 됩니다. ZIP 저장을 사용하세요.', 4000); return;
   }
@@ -556,7 +839,7 @@ async function makeZip(list) {
 }
 $('zipBtn').onclick = async () => {
   const list = selOrig(); if (!list.length) return; toast('ZIP 만드는 중…');
-  const blob = await makeZip(list);
+  const blob = await makeZip(entries(list));
   const dates = uniq(list.map(p => p.date)).sort();
   const nm = `호실사진_${dates[0]}${dates.length > 1 ? '-' + dates[dates.length - 1] : ''}_${list.length}장.zip`;
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nm;
@@ -572,9 +855,10 @@ function download(blob, name) {
 }
 $('jpgBtn').onclick = async () => {
   const list = selOrig(); if (!list.length) return;
-  for (let i = 0; i < list.length; i++) {
-    download(list[i].blob, list[i].name);
-    toast(`저장 중 ${i + 1}/${list.length}`);
+  const es = entries(list);
+  for (let i = 0; i < es.length; i++) {
+    download(es[i].blob, es[i].name);
+    toast(`저장 중 ${i + 1}/${es.length}`);
     await new Promise(r => setTimeout(r, 400));   // 연속 다운로드 간격
   }
   await markSent(list); selected.clear(); renderList();
@@ -585,8 +869,8 @@ $('origDelBtn').onclick = async () => {
   const list = all.filter(p => p.sent), skip = all.length - list.length;
   if (!list.length) { toast(skip ? '전송(공유·저장)한 사진만 원본을 삭제할 수 있습니다' : '원본이 있는 사진을 선택하세요', 3500); return; }
   const mb = (list.reduce((s, p) => s + p.blob.size, 0) / 1048576).toFixed(1);
-  if (!confirm(`전송한 사진 ${list.length}장의 원본(${mb}MB)을 삭제하고 썸네일만 남깁니다.` + (skip ? `\n(전송하지 않은 ${skip}장은 제외)` : '') + '\n원본은 되돌릴 수 없습니다.')) return;
-  for (const p of list) { if (!p.thumb) p.thumb = await makeThumb(p.blob); p.blob = null; await dbPut(p); }
+  if (!confirm(`전송한 사진 ${list.length}장의 원본(${mb}MB)과 위치 도면을 삭제하고 썸네일·핀 좌표만 남깁니다.` + (skip ? `\n(전송하지 않은 ${skip}장은 제외)` : '') + '\n원본은 되돌릴 수 없습니다.')) return;
+  for (const p of list) { if (!p.thumb) p.thumb = await makeThumb(p.blob); p.blob = null; p.locImg = null; await dbPut(p); }
   selected.clear(); renderList(); updateCount();
   toast(`원본 ${list.length}장 삭제, 썸네일 보관`);
 };
@@ -624,13 +908,170 @@ function renderSetup() {
   });
 }
 
+/* ---------- 도면 등록 (설정) ---------- */
+let pdfjs = null, pdfDoc = null, pdfName = '';
+const pageSel = [];   // [{b, f}] 페이지별 지정
+async function loadPdfjs() {
+  if (!pdfjs) {
+    pdfjs = await import('./pdfjs/pdf.min.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs/pdf.worker.min.mjs', location.href).href;
+  }
+  return pdfjs;
+}
+const optList = (items, val, lab, blank) => (blank ? `<option value="">${blank}</option>` : '') +
+  items.map(v => `<option value="${v}"${v === val ? ' selected' : ''}>${lab ? lab(v) : v}</option>`).join('');
+$('pdfBtn').onclick = () => {
+  if (!rooms.length) { toast('먼저 호실 목록 CSV를 불러오세요', 3000); return; }
+  $('pdfIn').value = ''; $('pdfIn').click();
+};
+$('pdfIn').onchange = async () => {
+  const f = $('pdfIn').files[0]; if (!f) return;
+  try {
+    toast('PDF 여는 중…');
+    const lib = await loadPdfjs();
+    if (pdfDoc) pdfDoc.destroy();
+    pdfDoc = await lib.getDocument({
+      data: new Uint8Array(await f.arrayBuffer()),
+      cMapUrl: new URL('pdfjs/cmaps/', location.href).href, cMapPacked: true,
+      standardFontDataUrl: new URL('pdfjs/standard_fonts/', location.href).href
+    }).promise;
+  } catch (e) { toast('PDF 열기 실패: ' + (e && e.message || e), 4000); return; }
+  pdfName = f.name; pageSel.length = 0;
+  for (let i = 0; i < pdfDoc.numPages; i++) pageSel.push({ b: '', f: '' });
+  $('pdfBox').classList.remove('hidden'); $('pdfResult').innerHTML = '';
+  $('pdfInfo').textContent = `${pdfName} · ${pdfDoc.numPages}쪽`;
+  $('pbB').innerHTML = optList(bldgs(), st.b);
+  $('pbF').innerHTML = optList(floorsOf($('pbB').value), '', floorLabel);
+  $('pbP').innerHTML = optList([...Array(pdfDoc.numPages).keys()].map(i => String(i + 1)), '1', v => v + '쪽');
+  await renderPages();
+};
+$('pbB').onchange = () => { $('pbF').innerHTML = optList(floorsOf($('pbB').value), '', floorLabel); };
+$('pbApply').onclick = () => {
+  const b = $('pbB').value, fl = floorsOf(b), i0 = fl.indexOf($('pbF').value), p0 = +$('pbP').value - 1;
+  for (let i = p0; i < pageSel.length; i++) {
+    const f = fl[i0 + (i - p0)];
+    pageSel[i] = f ? { b, f } : { b: '', f: '' };
+  }
+  renderPageSel();
+};
+async function renderPages() {
+  const box = $('pdfPages');
+  box.innerHTML = pageSel.map((_, i) => `<div class="prow" data-p="${i}"><canvas></canvas><span class="pn">${i + 1}쪽</span>
+    <select class="sb" style="flex:1"></select><select class="sf" style="flex:1"></select></div>`).join('');
+  renderPageSel();
+  for (let i = 0; i < pageSel.length; i++) {   // 페이지 미리보기
+    try {
+      const pg = await pdfDoc.getPage(i + 1), v1 = pg.getViewport({ scale: 1 });
+      const vp = pg.getViewport({ scale: 200 / Math.max(v1.width, v1.height) });
+      const cv = box.querySelector(`[data-p="${i}"] canvas`); if (!cv) return;
+      cv.width = vp.width; cv.height = vp.height;
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+      await pg.render({ canvasContext: g, viewport: vp }).promise;
+    } catch (e) {}
+  }
+}
+async function renderPageSel() {
+  const have = new Set((await pAll()).map(p => p.key));
+  document.querySelectorAll('#pdfPages .prow').forEach(row => {
+    const i = +row.dataset.p, s = pageSel[i];
+    row.querySelector('.sb').innerHTML = optList(bldgs(), s.b, null, '건물');
+    row.querySelector('.sf').innerHTML = optList(s.b ? floorsOf(s.b) : [], s.f, f => floorLabel(f) + (have.has(planKeyOf(s.b, f)) ? ' (대체)' : ''), '층');
+  });
+}
+$('pdfPages').addEventListener('change', e => {
+  const row = e.target.closest('.prow'); if (!row) return;
+  const i = +row.dataset.p;
+  if (e.target.classList.contains('sb')) pageSel[i] = { b: e.target.value, f: '' };
+  else pageSel[i].f = e.target.value;
+  renderPageSel();
+});
+// 도면 글자에서 호실 위치 찾기. 예: L8106 ← '8106호', '106', 'L8106'
+function roomKeys(list) {
+  const m = new Map();
+  for (const r of list) {
+    const R = r.room, rest = R.slice(r.bldg.length);
+    for (const k of [R, R.replace(/^[A-Z]+/, ''), rest]) if (k && k.length >= 3 && !m.has(k)) m.set(k, R);
+  }
+  return m;
+}
+async function findRooms(page, vp, list) {
+  const keys = roomKeys(list), found = {};
+  const tc = await page.getTextContent();
+  for (const it of tc.items) {
+    if (!it.str) continue;
+    const s = it.str.toUpperCase(), re = /[A-Z0-9]+/g;
+    let m;
+    while ((m = re.exec(s))) {
+      const R = keys.get(m[0]); if (!R || found[R]) continue;
+      const t = pdfjs.Util.transform(vp.transform, it.transform);
+      const fw = Math.hypot(t[0], t[1]) || 1, ux = t[0] / fw, uy = t[1] / fw;
+      const along = it.width * vp.scale * (m.index + m[0].length / 2) / s.length;
+      const x = t[4] + ux * along + t[2] * 0.5, y = t[5] + uy * along + t[3] * 0.5;
+      found[R] = { x: x / vp.width, y: y / vp.height };
+    }
+  }
+  return found;
+}
+$('pdfReg').onclick = async () => {
+  const todo = pageSel.map((s, i) => ({ ...s, i })).filter(s => s.b && s.f);
+  if (!todo.length) { toast('건물·층을 지정한 페이지가 없습니다'); return; }
+  const keysUsed = todo.map(s => planKeyOf(s.b, s.f));
+  if (new Set(keysUsed).size < keysUsed.length) { toast('같은 건물·층이 두 페이지에 지정되어 있습니다', 3500); return; }
+  $('pdfReg').disabled = true;
+  const out = [];
+  for (let n = 0; n < todo.length; n++) {
+    const s = todo[n], key = planKeyOf(s.b, s.f);
+    toast(`등록 중 ${n + 1}/${todo.length} (${s.b} ${floorLabel(s.f)})`, 60000);
+    try {
+      const pg = await pdfDoc.getPage(s.i + 1), v1 = pg.getViewport({ scale: 1 });
+      const vp = pg.getViewport({ scale: PLAN_MAX / Math.max(v1.width, v1.height) });
+      const cv = document.createElement('canvas'); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+      await pg.render({ canvasContext: g, viewport: vp }).promise;
+      const img = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.9));
+      cv.width = cv.height = 0;
+      const list = roomsOf(s.b, s.f), auto = await findRooms(pg, vp, list);
+      const old = await pGet(key), roomsPos = {};
+      for (const [r, v] of Object.entries(auto)) roomsPos[r] = v;
+      let keptManual = [];
+      if (old && old.rooms) for (const [r, v] of Object.entries(old.rooms)) if (v.m && !roomsPos[r]) { roomsPos[r] = v; keptManual.push(r); }
+      await pPut({ key, bldg: s.b, floor: s.f, img, w: Math.floor(vp.width), h: Math.floor(vp.height),
+                   file: pdfName, page: s.i + 1, at: new Date().toLocaleString('ko-KR'), rooms: roomsPos });
+      const miss = list.map(r => r.room).filter(r => !roomsPos[r]);
+      out.push(`<div class="res"><b>${s.b} ${floorLabel(s.f)}</b> (${s.i + 1}쪽)${old ? ' — 기존 도면 대체' : ''}<br>
+        호실 위치 자동 인식 ${Object.keys(auto).length}/${list.length}` +
+        (keptManual.length ? `<br>직접 지정 위치 유지 ${keptManual.length}개 (새 도면에서 위치 확인 필요): ${keptManual.join(', ')}` : '') +
+        (miss.length ? `<br><span style="color:var(--warn)">위치 없음 ${miss.length}개: ${miss.join(', ')}</span>` : '') + `</div>`);
+    } catch (e) {
+      out.push(`<div class="res"><b>${s.b} ${floorLabel(s.f)}</b> (${s.i + 1}쪽) 등록 실패: ${e && e.message || e}</div>`);
+    }
+  }
+  $('pdfResult').innerHTML = out.join('') + '<div class="muted" style="margin-top:6px">위치가 없는 호실은 촬영 화면에서 도면을 눌러 핀을 찍은 뒤 \'현재 핀을 호실 위치로 저장\'으로 등록하세요.</div>';
+  $('pdfReg').disabled = false; toast('도면 등록 완료');
+  renderPageSel(); renderPlanList(); planSync(true);
+};
+async function renderPlanList() {
+  if (!db) return;
+  const ps = (await pAll()).sort((a, b) => a.bldg.localeCompare(b.bldg, 'ko', { numeric: true }) || floorKey(a.floor) - floorKey(b.floor));
+  $('planList').innerHTML = ps.length ? `<table class="t">${ps.map(p => {
+    const n = roomsOf(p.bldg, p.floor).length, k = Object.keys(p.rooms || {}).length;
+    return `<tr><td><b>${p.bldg} ${floorLabel(p.floor)}</b></td><td>${p.file} ${p.page}쪽<br>${p.at}</td><td>위치 ${k}/${n}</td>
+      <td><button class="btn danger" style="min-height:32px;padding:4px 8px;font-size:12px" data-pdel="${p.key}">삭제</button></td></tr>`;
+  }).join('')}</table>` : '등록된 도면 없음';
+}
+$('planList').onclick = async e => {
+  const b = e.target.closest('[data-pdel]'); if (!b) return;
+  if (!confirm('이 층의 도면과 호실 위치를 삭제합니다. 이미 찍은 사진의 위치 도면은 유지됩니다.')) return;
+  await pDel(b.dataset.pdel); renderPlanList(); planSync(true);
+};
+
 /* ---------- 탭 ---------- */
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
   ['shoot', 'list', 'setup'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
   if (b.dataset.tab === 'list') renderList();
-  if (b.dataset.tab === 'setup') renderSetup();
-  if (b.dataset.tab === 'shoot') renderCur();
+  if (b.dataset.tab === 'setup') { renderSetup(); renderPlanList(); }
+  if (b.dataset.tab === 'shoot') { renderCur(); if (needFit) fitView(); }
 });
 
 /* ---------- 시작 ---------- */
