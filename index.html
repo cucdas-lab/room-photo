@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f4e79">
+<title>호실 사진</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root { --main:#1f4e79; --bg:#f3f5f8; --line:#d5dbe3; --text:#1b1f24; --sub:#5b6573; --ok:#2e7d32; --warn:#c62828; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif; background:var(--bg); color:var(--text); font-size:16px; }
+  header { background:var(--main); color:#fff; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:18px; margin:0; }
+  header small { opacity:.8; font-size:12px; }
+  nav { display:flex; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:48px; z-index:4; }
+  nav button { flex:1; border:0; background:none; padding:12px 0; font-size:15px; color:var(--sub); border-bottom:3px solid transparent; }
+  nav button.on { color:var(--main); border-bottom-color:var(--main); font-weight:700; }
+  main { padding:12px; max-width:640px; margin:0 auto; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:12px; }
+  .card h2 { font-size:14px; margin:0 0 8px; color:var(--sub); font-weight:600; }
+  label.f { display:block; font-size:13px; color:var(--sub); margin:8px 0 4px; }
+  select, input[type=date], input[type=search] { width:100%; font-size:17px; padding:10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--text); }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--line); background:#fff; color:var(--text); border-radius:8px; padding:12px; font-size:16px; min-height:48px; }
+  .btn.main { background:var(--main); border-color:var(--main); color:#fff; font-weight:700; }
+  .btn.danger { color:var(--warn); border-color:#f0c4c4; }
+  .btn:disabled { opacity:.4; }
+  .cur { text-align:center; padding:6px 0 2px; }
+  .cur .room { font-size:40px; font-weight:800; letter-spacing:1px; color:var(--main); }
+  .cur .next { font-size:13px; color:var(--sub); margin-top:2px; word-break:break-all; }
+  .shoot { width:100%; font-size:20px; min-height:64px; margin-top:10px; }
+  .results { max-height:240px; overflow:auto; margin-top:6px; }
+  .results button { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); background:#fff; padding:10px 6px; font-size:16px; }
+  .results button span { color:var(--sub); font-size:13px; margin-left:6px; }
+  .last { display:flex; gap:10px; align-items:center; margin-top:10px; }
+  .last img { width:64px; height:64px; object-fit:cover; border-radius:6px; border:1px solid var(--line); }
+  .last div { font-size:14px; word-break:break-all; }
+  .toolbar { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+  .toolbar .btn { flex:1 1 30%; padding:8px; font-size:14px; min-height:42px; }
+  .group { margin:12px 0 6px; font-weight:700; font-size:15px; display:flex; justify-content:space-between; align-items:center; }
+  .group button { font-size:12px; padding:4px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .ph { position:relative; background:#fff; border:2px solid var(--line); border-radius:8px; overflow:hidden; }
+  .ph.sel { border-color:var(--main); }
+  .ph img { width:100%; aspect-ratio:1; object-fit:cover; display:block; }
+  .ph .nm { font-size:10px; padding:3px; word-break:break-all; }
+  .ph .ck { position:absolute; top:4px; left:4px; width:22px; height:22px; border-radius:50%; background:#fff; border:2px solid var(--line); }
+  .ph.sel .ck { background:var(--main); border-color:#fff; }
+  .ph .sent { position:absolute; top:4px; right:4px; background:var(--ok); color:#fff; font-size:10px; padding:1px 5px; border-radius:8px; }
+  .muted { color:var(--sub); font-size:13px; line-height:1.5; }
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#222; color:#fff; padding:10px 16px; border-radius:20px; font-size:14px; z-index:20; max-width:90%; text-align:center; display:none; }
+  .hidden { display:none !important; }
+  table.t { width:100%; border-collapse:collapse; font-size:13px; }
+  table.t td { border-bottom:1px solid var(--line); padding:6px 4px; }
+  .viewer { position:fixed; inset:0; background:rgba(0,0,0,.92); z-index:30; display:flex; flex-direction:column; }
+  .viewer img { flex:1; min-height:0; object-fit:contain; width:100%; }
+  .viewer .bar { color:#fff; padding:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:14px; word-break:break-all; }
+  .viewer .bar button { background:#fff; border:0; border-radius:6px; padding:8px 12px; font-size:14px; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>호실 사진</h1><small id="verLbl"></small></div>
+  <small id="cntLbl"></small>
+</header>
+<nav>
+  <button data-tab="shoot" class="on">촬영</button>
+  <button data-tab="list">사진 목록</button>
+  <button data-tab="setup">설정</button>
+</nav>
+
+<main>
+  <!-- 촬영 -->
+  <section id="tab-shoot">
+    <div class="card hidden" id="noRooms">
+      <div class="muted">호실 목록이 없습니다. <b>설정</b> 탭에서 호실 목록 CSV 파일을 불러오세요.</div>
+    </div>
+
+    <div class="card" id="pickCard">
+      <div class="row">
+        <div><label class="f">건물</label><select id="selB"></select></div>
+        <div><label class="f">층</label><select id="selF"></select></div>
+      </div>
+      <label class="f">호실</label>
+      <select id="selR"></select>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="prevR">◀ 이전 호실</button>
+        <button class="btn" id="nextR">다음 호실 ▶</button>
+      </div>
+      <label class="f">호실 검색</label>
+      <input type="search" id="q" placeholder="예: 305, L0305" inputmode="search" autocomplete="off">
+      <div class="results" id="qres"></div>
+    </div>
+
+    <div class="card">
+      <label class="f">날짜 (파일명에 들어감)</label>
+      <input type="date" id="dt">
+      <div class="cur">
+        <div class="room" id="curRoom">-</div>
+        <div class="next" id="nextName"></div>
+      </div>
+      <button class="btn main shoot" id="shootBtn">📷 촬영</button>
+      <input type="file" id="cam" accept="image/*" capture="environment" class="hidden">
+      <div class="last hidden" id="lastBox"><img id="lastImg" alt=""><div id="lastName"></div></div>
+    </div>
+  </section>
+
+  <!-- 목록 -->
+  <section id="tab-list" class="hidden">
+    <div class="card">
+      <div class="row">
+        <div><label class="f">날짜</label><select id="lDate"></select></div>
+      </div>
+      <div class="toolbar" style="margin-top:10px">
+        <button class="btn" id="selAll">전체 선택</button>
+        <button class="btn" id="selNone">선택 해제</button>
+        <button class="btn" id="selUnsent">미전송만 선택</button>
+      </div>
+      <div class="toolbar">
+        <button class="btn main" id="shareBtn">공유(두레이)</button>
+        <button class="btn" id="zipBtn">ZIP 저장</button>
+        <button class="btn danger" id="delBtn">삭제</button>
+      </div>
+      <div class="muted" id="selInfo"></div>
+    </div>
+    <div id="gallery"></div>
+  </section>
+
+  <!-- 설정 -->
+  <section id="tab-setup" class="hidden">
+    <div class="card">
+      <h2>호실 목록 불러오기</h2>
+      <div class="muted">
+        엑셀에서 <b>호실번호</b> 열 하나만 있어도 됩니다(첫 줄 제목: 호실번호).<br>
+        건물 = 호실번호 앞 2자리(예: L0), 층 = 그 뒤에서 끝 2자리를 뺀 숫자(예: L0<b>3</b>05 → 3층, L0<b>12</b>05 → 12층, L0<b>B1</b>05 → B1층).<br>
+        "건물", "층" 열을 함께 넣으면 그 값을 우선 사용합니다.<br>
+        엑셀 저장 형식은 "CSV UTF-8" 또는 "CSV(쉼표로 분리)" 모두 가능합니다.
+      </div>
+      <input type="file" id="csvIn" accept=".csv,.txt,text/csv,text/plain" class="hidden">
+      <button class="btn main" style="width:100%;margin-top:10px" id="csvBtn">CSV 파일 선택</button>
+      <div class="muted" id="roomInfo" style="margin-top:8px"></div>
+      <div id="roomPreview" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h2>저장 공간</h2>
+      <div class="muted" id="storeInfo"></div>
+      <div class="muted" style="margin-top:6px">
+        사진은 이 앱 안(휴대폰)에만 저장되며 외부 서버로 전송되지 않습니다.<br>
+        크롬의 '인터넷 사용 기록 삭제 → 사이트 데이터'를 지우면 사진도 함께 지워지므로, 촬영 후 전송까지 마친 뒤 정리하세요.
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+<div class="viewer hidden" id="viewer">
+  <div class="bar"><span id="vName"></span><button id="vClose">닫기</button></div>
+  <img id="vImg" alt="">
+</div>
+
+<script>
+const APP_VER = 'v1.00';
+document.getElementById('verLbl').textContent = APP_VER;
+const $ = id => document.getElementById(id);
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+function toast(msg, ms = 2200) {
+  const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', ms);
+}
+
+/* ---------- IndexedDB ---------- */
+let db;
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('roomPhotoDB', 1);
+    r.onupgradeneeded = () => {
+      const s = r.result.createObjectStore('photos', { keyPath: 'id', autoIncrement: true });
+      s.createIndex('date', 'date');
+    };
+    r.onsuccess = () => { db = r.result; res(); };
+    r.onerror = () => rej(r.error);
+  });
+}
+function tx(mode) { return db.transaction('photos', mode).objectStore('photos'); }
+function dbAll() { return new Promise((res, rej) => { const r = tx('readonly').getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+function dbAdd(o) { return new Promise((res, rej) => { const r = tx('readwrite').add(o); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+function dbPut(o) { return new Promise((res, rej) => { const r = tx('readwrite').put(o); r.onsuccess = () => res(); r.onerror = () => rej(r.error); }); }
+function dbDel(id) { return new Promise((res, rej) => { const r = tx('readwrite').delete(id); r.onsuccess = () => res(); r.onerror = () => rej(r.error); }); }
+
+/* ---------- 호실 목록 ---------- */
+let rooms = LS.get('rooms', []);   // [{room, bldg, floor}]
+
+function parseRoom(room) {
+  const bldg = room.slice(0, 2);
+  const rest = room.slice(2);
+  const m = rest.match(/^([Bb]?)(\d+?)(\d{2})(\D.*)?$/);
+  let floor = '기타';
+  if (m) floor = m[1] ? 'B' + String(parseInt(m[2], 10)) : String(parseInt(m[2], 10));
+  return { bldg, floor };
+}
+function floorKey(f) {
+  if (f === '기타') return 9999;
+  if (f[0] === 'B') return -parseInt(f.slice(1), 10);
+  const n = parseInt(f, 10); return isNaN(n) ? 9998 : n;
+}
+function cmpRoom(a, b) { return a.room.localeCompare(b.room, 'ko', { numeric: true }); }
+function floorLabel(f) { return f === '기타' ? '기타' : f + '층'; }
+
+function parseCSV(text) {
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ',' || c === '\t') { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+    else if (c !== '\r') cur += c;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows.map(r => r.map(s => s.trim())).filter(r => r.some(s => s !== ''));
+}
+function decodeText(buf) {
+  let t;
+  try { t = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+  catch (e) { t = new TextDecoder('euc-kr').decode(buf); }
+  return t.replace(/^﻿/, '');
+}
+function loadRoomsFromRows(rows) {
+  if (!rows.length) throw new Error('빈 파일입니다.');
+  const head = rows[0].map(h => h.replace(/\s/g, ''));
+  let iR = head.findIndex(h => /호실|room/i.test(h));
+  let iB = head.findIndex(h => /^건물|building/i.test(h));
+  let iF = head.findIndex(h => /^층|floor/i.test(h));
+  let start = 1;
+  if (iR < 0) { iR = 0; iB = -1; iF = -1; start = 0; }   // 제목 줄 없음 → 첫 열을 호실번호로
+  const seen = new Set(), out = [];
+  for (let i = start; i < rows.length; i++) {
+    const room = (rows[i][iR] || '').replace(/\s/g, '').toUpperCase();
+    if (!room || seen.has(room)) continue;
+    seen.add(room);
+    const p = parseRoom(room);
+    let bldg = iB >= 0 && rows[i][iB] ? rows[i][iB] : p.bldg;
+    let floor = p.floor;
+    if (iF >= 0 && rows[i][iF]) {
+      let fv = rows[i][iF].replace(/층|F$/gi, '').trim().toUpperCase();
+      if (/^-\d+$/.test(fv)) fv = 'B' + fv.slice(1);
+      floor = fv || p.floor;
+    }
+    out.push({ room, bldg, floor });
+  }
+  if (!out.length) throw new Error('호실번호를 찾지 못했습니다.');
+  out.sort(cmpRoom);
+  return out;
+}
+
+/* ---------- 선택 상태 ---------- */
+const st = LS.get('state', { b: '', f: '', r: '' });
+function saveSt() { LS.set('state', st); }
+const uniq = a => [...new Set(a)];
+function bldgs() { return uniq(rooms.map(r => r.bldg)).sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })); }
+function floorsOf(b) { return uniq(rooms.filter(r => r.bldg === b).map(r => r.floor)).sort((a, c) => floorKey(a) - floorKey(c)); }
+function roomsOf(b, f) { return rooms.filter(r => r.bldg === b && r.floor === f); }
+function fillSel(sel, items, val, lab) {
+  sel.innerHTML = items.map(v => `<option value="${v}">${lab ? lab(v) : v}</option>`).join('');
+  if (items.includes(val)) sel.value = val; else sel.value = items[0] || '';
+  return sel.value;
+}
+function renderPick() {
+  const has = rooms.length > 0;
+  $('noRooms').classList.toggle('hidden', has);
+  $('pickCard').classList.toggle('hidden', !has);
+  $('shootBtn').disabled = !has;
+  if (!has) { $('curRoom').textContent = '-'; $('nextName').textContent = ''; return; }
+  st.b = fillSel($('selB'), bldgs(), st.b);
+  st.f = fillSel($('selF'), floorsOf(st.b), st.f, floorLabel);
+  st.r = fillSel($('selR'), roomsOf(st.b, st.f).map(r => r.room), st.r);
+  saveSt(); renderCur();
+}
+function renderCur() {
+  $('curRoom').textContent = st.r || '-';
+  $('nextName').textContent = st.r ? '다음 파일명: ' + makeName(st.r, dateStr(), peekSeq(st.r, dateStr())) : '';
+  const list = roomsOf(st.b, st.f), i = list.findIndex(r => r.room === st.r);
+  $('prevR').disabled = i <= 0; $('nextR').disabled = i < 0 || i >= list.length - 1;
+}
+$('selB').onchange = e => { st.b = e.target.value; st.f = ''; st.r = ''; renderPick(); };
+$('selF').onchange = e => { st.f = e.target.value; st.r = ''; renderPick(); };
+$('selR').onchange = e => { st.r = e.target.value; saveSt(); renderCur(); };
+function stepRoom(d) {
+  const list = roomsOf(st.b, st.f), i = list.findIndex(r => r.room === st.r);
+  const n = list[i + d]; if (!n) return;
+  st.r = n.room; $('selR').value = st.r; saveSt(); renderCur();
+}
+$('prevR').onclick = () => stepRoom(-1);
+$('nextR').onclick = () => stepRoom(1);
+
+$('q').oninput = () => {
+  const v = $('q').value.replace(/\s/g, '').toUpperCase();
+  const box = $('qres');
+  if (!v) { box.innerHTML = ''; return; }
+  const hit = rooms.filter(r => r.room.includes(v)).slice(0, 50);
+  box.innerHTML = hit.length
+    ? hit.map(r => `<button data-r="${r.room}">${r.room}<span>${r.bldg} · ${floorLabel(r.floor)}</span></button>`).join('')
+    : '<div class="muted" style="padding:8px">검색 결과 없음</div>';
+};
+$('qres').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const r = rooms.find(x => x.room === b.dataset.r); if (!r) return;
+  st.b = r.bldg; st.f = r.floor; st.r = r.room;
+  $('q').value = ''; $('qres').innerHTML = '';
+  renderPick(); toast(r.room + ' 선택');
+};
+
+/* ---------- 날짜·파일명 ---------- */
+function todayISO() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
+$('dt').value = todayISO();
+$('dt').onchange = renderCur;
+function dateStr() { return ($('dt').value || todayISO()).replace(/-/g, ''); }
+function safe(s) { return s.replace(/[\\/:*?"<>|\s]/g, '_'); }
+function makeName(room, ymd, seq) { return `${safe(room)}_${ymd}_${String(seq).padStart(2, '0')}.jpg`; }
+// 순번: 같은 호실·같은 날짜 안에서 증가. 삭제해도 번호를 재사용하지 않음.
+function peekSeq(room, ymd) { return (LS.get('seq', {})[room + '_' + ymd] || 0) + 1; }
+function takeSeq(room, ymd) { const s = LS.get('seq', {}); const k = room + '_' + ymd; s[k] = (s[k] || 0) + 1; LS.set('seq', s); return s[k]; }
+
+/* ---------- 촬영 ---------- */
+$('shootBtn').onclick = () => { if (!st.r) { toast('호실을 선택하세요'); return; } $('cam').value = ''; $('cam').click(); };
+$('cam').onchange = async () => {
+  const f = $('cam').files[0]; $('cam').value = ''; if (!f) return;
+  const room = st.r, ymd = dateStr();
+  const seq = takeSeq(room, ymd);
+  const name = makeName(room, ymd, seq);
+  try {
+    await dbAdd({ name, room, date: ymd, seq, ts: Date.now(), sent: false, type: f.type || 'image/jpeg', blob: f });
+  } catch (e) { toast('저장 실패: ' + (e && e.message || e), 4000); return; }
+  $('lastImg').src = URL.createObjectURL(f);
+  $('lastName').textContent = '저장됨: ' + name;
+  $('lastBox').classList.remove('hidden');
+  renderCur(); updateCount();
+  toast('저장: ' + name);
+};
+
+/* ---------- 목록 ---------- */
+let photos = [], selected = new Set(), urls = [];
+async function loadPhotos() { photos = await dbAll(); photos.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true })); }
+async function updateCount() { await loadPhotos(); $('cntLbl').textContent = `사진 ${photos.length}장`; }
+async function renderList() {
+  await loadPhotos();
+  urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+  const dates = uniq(photos.map(p => p.date)).sort().reverse();
+  const prev = $('lDate').value;
+  $('lDate').innerHTML = '<option value="">전체 날짜</option>' + dates.map(d => `<option value="${d}">${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6)}</option>`).join('');
+  $('lDate').value = dates.includes(prev) || prev === '' ? prev : '';
+  if (renderList.first !== false && dates.includes(dateStr())) $('lDate').value = dateStr();
+  renderList.first = false;
+  const list = shown();
+  for (const id of [...selected]) if (!photos.some(p => p.id === id)) selected.delete(id);
+  const g = $('gallery');
+  if (!list.length) { g.innerHTML = '<div class="card muted">사진이 없습니다.</div>'; updSel(); return; }
+  const byRoom = {};
+  list.forEach(p => (byRoom[p.room] = byRoom[p.room] || []).push(p));
+  g.innerHTML = Object.keys(byRoom).sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })).map(room =>
+    `<div class="group"><span>${room} (${byRoom[room].length})</span><button data-gsel="${room}">이 호실 선택</button></div>
+     <div class="grid">${byRoom[room].map(p => {
+       const u = URL.createObjectURL(p.blob); urls.push(u);
+       return `<div class="ph${selected.has(p.id) ? ' sel' : ''}" data-id="${p.id}">
+         <img src="${u}" loading="lazy" alt=""><div class="ck"></div>${p.sent ? '<div class="sent">전송</div>' : ''}
+         <div class="nm">${p.name}</div></div>`;
+     }).join('')}</div>`).join('');
+  updSel();
+}
+function shown() { const d = $('lDate').value; return d ? photos.filter(p => p.date === d) : photos; }
+function updSel() {
+  document.querySelectorAll('.ph').forEach(el => el.classList.toggle('sel', selected.has(+el.dataset.id)));
+  const n = selected.size;
+  const bytes = photos.filter(p => selected.has(p.id)).reduce((s, p) => s + (p.blob.size || 0), 0);
+  $('selInfo').textContent = n ? `${n}장 선택 (${(bytes / 1048576).toFixed(1)}MB)` : '사진을 눌러 선택하세요. 길게 누르면 크게 봅니다.';
+  ['shareBtn', 'zipBtn', 'delBtn'].forEach(id => $(id).disabled = !n);
+}
+$('lDate').onchange = () => { selected.clear(); renderList(); };
+$('gallery').addEventListener('click', e => {
+  const gb = e.target.closest('[data-gsel]');
+  if (gb) { shown().filter(p => p.room === gb.dataset.gsel).forEach(p => selected.add(p.id)); updSel(); return; }
+  const el = e.target.closest('.ph'); if (!el) return;
+  const id = +el.dataset.id; selected.has(id) ? selected.delete(id) : selected.add(id); updSel();
+});
+let pressT;
+$('gallery').addEventListener('touchstart', e => {
+  const el = e.target.closest('.ph'); if (!el) return;
+  pressT = setTimeout(() => { const p = photos.find(x => x.id === +el.dataset.id); if (p) openViewer(p); }, 550);
+}, { passive: true });
+['touchend', 'touchmove', 'touchcancel'].forEach(ev => $('gallery').addEventListener(ev, () => clearTimeout(pressT), { passive: true }));
+$('gallery').addEventListener('contextmenu', e => { if (e.target.closest('.ph')) e.preventDefault(); });
+function openViewer(p) { $('vImg').src = URL.createObjectURL(p.blob); $('vName').textContent = p.name; $('viewer').classList.remove('hidden'); }
+$('vClose').onclick = () => { URL.revokeObjectURL($('vImg').src); $('viewer').classList.add('hidden'); };
+
+$('selAll').onclick = () => { shown().forEach(p => selected.add(p.id)); updSel(); };
+$('selNone').onclick = () => { selected.clear(); updSel(); };
+$('selUnsent').onclick = () => { selected.clear(); shown().filter(p => !p.sent).forEach(p => selected.add(p.id)); updSel(); };
+function selPhotos() { return photos.filter(p => selected.has(p.id)); }
+async function markSent(list) { for (const p of list) { p.sent = true; await dbPut(p); } }
+
+$('shareBtn').onclick = async () => {
+  const list = selPhotos();
+  const files = list.map(p => new File([p.blob], p.name, { type: 'image/jpeg' }));
+  if (!navigator.canShare || !navigator.canShare({ files })) {
+    toast('이 브라우저에서는 공유가 안 됩니다. ZIP 저장을 사용하세요.', 4000); return;
+  }
+  try {
+    await navigator.share({ files, title: '호실 사진 ' + list.length + '장' });
+    await markSent(list); selected.clear(); renderList();
+  } catch (e) {
+    if (e.name !== 'AbortError') toast('공유 실패: 장수를 줄이거나 ZIP 저장을 사용하세요.', 4000);
+  }
+};
+
+/* ---------- ZIP (무압축 저장 방식) ---------- */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function dosTime(ts) {
+  const d = new Date(ts);
+  return { time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1),
+           date: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() };
+}
+async function makeZip(list) {
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  for (const p of list) {
+    const data = new Uint8Array(await p.blob.arrayBuffer());
+    const nm = enc.encode(p.name), crc = crc32(data), dt = dosTime(p.ts);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint16(10, dt.time, true); h.setUint16(12, dt.date, true); h.setUint32(14, crc, true);
+    h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nm.length, true); h.setUint16(28, 0, true);
+    parts.push(h.buffer, nm, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+    c.setUint16(12, dt.time, true); c.setUint16(14, dt.date, true); c.setUint32(16, crc, true);
+    c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nm.length, true);
+    c.setUint32(42, off, true);
+    central.push(c.buffer, nm);
+    off += 30 + nm.length + data.length;
+  }
+  const cSize = central.reduce((s, b) => s + b.byteLength, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, list.length, true); e.setUint16(10, list.length, true);
+  e.setUint32(12, cSize, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...central, e.buffer], { type: 'application/zip' });
+}
+$('zipBtn').onclick = async () => {
+  const list = selPhotos(); toast('ZIP 만드는 중…');
+  const blob = await makeZip(list);
+  const dates = uniq(list.map(p => p.date)).sort();
+  const nm = `호실사진_${dates[0]}${dates.length > 1 ? '-' + dates[dates.length - 1] : ''}_${list.length}장.zip`;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nm;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  await markSent(list); selected.clear(); renderList();
+  toast('다운로드 폴더에 저장: ' + nm, 4000);
+};
+$('delBtn').onclick = async () => {
+  const list = selPhotos();
+  const unsent = list.filter(p => !p.sent).length;
+  if (!confirm(`${list.length}장을 삭제합니다.` + (unsent ? `\n(전송하지 않은 사진 ${unsent}장 포함)` : '') + '\n삭제하면 되돌릴 수 없습니다.')) return;
+  for (const p of list) await dbDel(p.id);
+  selected.clear(); renderList(); updateCount();
+};
+
+/* ---------- 설정 ---------- */
+$('csvBtn').onclick = () => { $('csvIn').value = ''; $('csvIn').click(); };
+$('csvIn').onchange = async () => {
+  const f = $('csvIn').files[0]; if (!f) return;
+  try {
+    rooms = loadRoomsFromRows(parseCSV(decodeText(await f.arrayBuffer())));
+    LS.set('rooms', rooms); LS.set('roomsMeta', { file: f.name, at: new Date().toLocaleString('ko-KR') });
+    st.b = st.f = st.r = ''; renderPick(); renderSetup();
+    toast(`호실 ${rooms.length}개 불러옴`);
+  } catch (e) { toast('불러오기 실패: ' + e.message, 4000); }
+};
+function renderSetup() {
+  const m = LS.get('roomsMeta', null);
+  $('roomInfo').textContent = rooms.length ? `현재 목록: ${m ? m.file + ' · ' + m.at + ' · ' : ''}호실 ${rooms.length}개, 건물 ${bldgs().length}개` : '불러온 호실 목록 없음';
+  const rowsHtml = bldgs().map(b => `<tr><td>${b}</td><td>${floorsOf(b).map(floorLabel).join(', ')}</td><td>${rooms.filter(r => r.bldg === b).length}실</td></tr>`).join('');
+  $('roomPreview').innerHTML = rooms.length ? `<table class="t">${rowsHtml}</table>` : '';
+  if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(s => {
+    $('storeInfo').textContent = `사용 ${(s.usage / 1048576).toFixed(1)}MB / 가능 약 ${(s.quota / 1073741824).toFixed(1)}GB`;
+  });
+}
+
+/* ---------- 탭 ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  ['shoot', 'list', 'setup'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+  if (b.dataset.tab === 'list') renderList();
+  if (b.dataset.tab === 'setup') renderSetup();
+  if (b.dataset.tab === 'shoot') renderCur();
+});
+
+/* ---------- 시작 ---------- */
+(async () => {
+  await openDB();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  renderPick(); updateCount();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+})();
+</script>
+</body>
+</html>
