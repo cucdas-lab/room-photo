@@ -39,7 +39,7 @@
   .last img { width:64px; height:64px; object-fit:cover; border-radius:6px; border:1px solid var(--line); }
   .last div { font-size:14px; word-break:break-all; }
   .toolbar { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
-  .toolbar .btn { flex:1 1 30%; padding:8px; font-size:14px; min-height:42px; }
+  .toolbar .btn { flex:1 1 22%; padding:8px; font-size:14px; min-height:42px; }
   .group { margin:12px 0 6px; font-weight:700; font-size:15px; display:flex; justify-content:space-between; align-items:center; }
   .group button { font-size:12px; padding:4px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; }
   .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
@@ -53,6 +53,12 @@
   .muted { color:var(--sub); font-size:13px; line-height:1.5; }
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#222; color:#fff; padding:10px 16px; border-radius:20px; font-size:14px; z-index:20; max-width:90%; text-align:center; display:none; }
   .hidden { display:none !important; }
+  .chk { display:flex; align-items:center; gap:8px; margin:10px 0 2px; font-size:15px; }
+  .chk input { width:22px; height:22px; }
+  .mgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px; max-height:260px; overflow:auto; }
+  .mgrid button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:10px 4px; font-size:15px; }
+  .mgrid button.on { background:var(--main); border-color:var(--main); color:#fff; font-weight:700; }
+  .cur .room.multi { font-size:26px; word-break:break-all; }
   table.t { width:100%; border-collapse:collapse; font-size:13px; }
   table.t td { border-bottom:1px solid var(--line); padding:6px 4px; }
   .viewer { position:fixed; inset:0; background:rgba(0,0,0,.92); z-index:30; display:flex; flex-direction:column; }
@@ -84,11 +90,18 @@
         <div><label class="f">건물</label><select id="selB"></select></div>
         <div><label class="f">층</label><select id="selF"></select></div>
       </div>
-      <label class="f">호실</label>
-      <select id="selR"></select>
-      <div class="row" style="margin-top:8px">
-        <button class="btn" id="prevR">◀ 이전 호실</button>
-        <button class="btn" id="nextR">다음 호실 ▶</button>
+      <label class="chk"><input type="checkbox" id="multiChk">합쳐진 호실 (같은 층, 최대 4개)</label>
+      <div id="singleBox">
+        <label class="f">호실</label>
+        <select id="selR"></select>
+        <div class="row" style="margin-top:8px">
+          <button class="btn" id="prevR">◀ 이전 호실</button>
+          <button class="btn" id="nextR">다음 호실 ▶</button>
+        </div>
+      </div>
+      <div id="multiBox" class="hidden">
+        <div class="mgrid" id="mgrid"></div>
+        <button class="btn" style="width:100%;margin-top:8px" id="mClear">선택 해제</button>
       </div>
       <label class="f">호실 검색</label>
       <input type="search" id="q" placeholder="예: 305, L0305" inputmode="search" autocomplete="off">
@@ -121,6 +134,7 @@
       </div>
       <div class="toolbar">
         <button class="btn main" id="shareBtn">공유(두레이)</button>
+        <button class="btn" id="jpgBtn">JPG 저장</button>
         <button class="btn" id="zipBtn">ZIP 저장</button>
         <button class="btn danger" id="delBtn">삭제</button>
       </div>
@@ -169,7 +183,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.02';
+const APP_VER = 'v1.03';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
@@ -285,7 +299,13 @@ function loadRoomsFromRows(rows) {
 }
 
 /* ---------- 선택 상태 ---------- */
-const st = LS.get('state', { b: '', f: '', r: '' });
+const st = Object.assign({ b: '', f: '', r: '', multi: false, rs: [] }, LS.get('state', {}));
+const MAXM = 4;
+// 현재 촬영 대상: 단일 = 'L0305', 합쳐진 호실 = 'L0305+L0306+L0307' (번호순)
+function curKey() {
+  if (!st.multi) return st.r;
+  return [...st.rs].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })).join('+');
+}
 function saveSt() { LS.set('state', st); }
 const uniq = a => [...new Set(a)];
 function bldgs() { return uniq(rooms.map(r => r.bldg)).sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })); }
@@ -305,16 +325,33 @@ function renderPick() {
   st.b = fillSel($('selB'), bldgs(), st.b);
   st.f = fillSel($('selF'), floorsOf(st.b), st.f, floorLabel);
   st.r = fillSel($('selR'), roomsOf(st.b, st.f).map(r => r.room), st.r);
+  const fr = roomsOf(st.b, st.f).map(r => r.room);
+  st.rs = st.rs.filter(r => fr.includes(r));
+  $('multiChk').checked = st.multi;
+  $('singleBox').classList.toggle('hidden', st.multi);
+  $('multiBox').classList.toggle('hidden', !st.multi);
+  $('mgrid').innerHTML = fr.map(r => `<button data-m="${r}" class="${st.rs.includes(r) ? 'on' : ''}">${r}</button>`).join('');
   saveSt(); renderCur();
 }
 function renderCur() {
-  $('curRoom').textContent = st.r || '-';
-  $('nextName').textContent = st.r ? '다음 파일명: ' + makeName(st.r, dateStr(), peekSeq(st.r, dateStr())) : '';
+  const k = curKey();
+  $('curRoom').textContent = k || (st.multi ? '호실을 선택하세요' : '-');
+  $('curRoom').classList.toggle('multi', st.multi);
+  $('nextName').textContent = k ? '다음 파일명: ' + makeName(k, dateStr(), peekSeq(k, dateStr())) : '';
   const list = roomsOf(st.b, st.f), i = list.findIndex(r => r.room === st.r);
   $('prevR').disabled = i <= 0; $('nextR').disabled = i < 0 || i >= list.length - 1;
 }
-$('selB').onchange = e => { st.b = e.target.value; st.f = ''; st.r = ''; renderPick(); };
-$('selF').onchange = e => { st.f = e.target.value; st.r = ''; renderPick(); };
+$('selB').onchange = e => { st.b = e.target.value; st.f = ''; st.r = ''; st.rs = []; renderPick(); };
+$('selF').onchange = e => { st.f = e.target.value; st.r = ''; st.rs = []; renderPick(); };
+$('multiChk').onchange = e => { st.multi = e.target.checked; st.rs = st.multi && st.r ? [st.r] : []; renderPick(); };
+$('mgrid').onclick = e => {
+  const b = e.target.closest('[data-m]'); if (!b) return;
+  const r = b.dataset.m, i = st.rs.indexOf(r);
+  if (i >= 0) st.rs.splice(i, 1);
+  else { if (st.rs.length >= MAXM) { toast(`최대 ${MAXM}개까지 선택할 수 있습니다`); return; } st.rs.push(r); }
+  renderPick();
+};
+$('mClear').onclick = () => { st.rs = []; renderPick(); };
 $('selR').onchange = e => { st.r = e.target.value; saveSt(); renderCur(); };
 function stepRoom(d) {
   const list = roomsOf(st.b, st.f), i = list.findIndex(r => r.room === st.r);
@@ -336,8 +373,15 @@ $('q').oninput = () => {
 $('qres').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   const r = rooms.find(x => x.room === b.dataset.r); if (!r) return;
-  st.b = r.bldg; st.f = r.floor; st.r = r.room;
   $('q').value = ''; $('qres').innerHTML = '';
+  if (st.multi) {
+    if (r.bldg !== st.b || r.floor !== st.f) st.rs = [];
+    st.b = r.bldg; st.f = r.floor; st.r = r.room;
+    if (!st.rs.includes(r.room)) {
+      if (st.rs.length >= MAXM) { renderPick(); toast(`최대 ${MAXM}개까지 선택할 수 있습니다`); return; }
+      st.rs.push(r.room);
+    }
+  } else { st.b = r.bldg; st.f = r.floor; st.r = r.room; }
   renderPick(); toast(r.room + ' 선택');
 };
 
@@ -353,10 +397,11 @@ function peekSeq(room, ymd) { return (LS.get('seq', {})[room + '_' + ymd] || 0) 
 function takeSeq(room, ymd) { const s = LS.get('seq', {}); const k = room + '_' + ymd; s[k] = (s[k] || 0) + 1; LS.set('seq', s); return s[k]; }
 
 /* ---------- 촬영 ---------- */
-$('shootBtn').onclick = () => { if (!st.r) { toast('호실을 선택하세요'); return; } $('cam').value = ''; $('cam').click(); };
+$('shootBtn').onclick = () => { if (!curKey()) { toast('호실을 선택하세요'); return; } $('cam').value = ''; $('cam').click(); };
 $('cam').onchange = async () => {
   const f = $('cam').files[0]; $('cam').value = ''; if (!f) return;
-  const room = st.r, ymd = dateStr();
+  const room = curKey(), ymd = dateStr();
+  if (!room) { toast('호실을 선택하세요'); return; }
   const seq = takeSeq(room, ymd);
   const name = makeName(room, ymd, seq);
   try {
@@ -404,7 +449,7 @@ function updSel() {
   const n = selected.size;
   const bytes = photos.filter(p => selected.has(p.id)).reduce((s, p) => s + (p.blob.size || 0), 0);
   $('selInfo').textContent = n ? `${n}장 선택 (${(bytes / 1048576).toFixed(1)}MB)` : '사진을 눌러 선택하세요. 길게 누르면 크게 봅니다.';
-  ['shareBtn', 'zipBtn', 'delBtn'].forEach(id => $(id).disabled = !n);
+  ['shareBtn', 'jpgBtn', 'zipBtn', 'delBtn'].forEach(id => $(id).disabled = !n);
 }
 $('lDate').onchange = () => { selected.clear(); renderList(); };
 $('gallery').addEventListener('click', e => {
@@ -486,6 +531,21 @@ $('zipBtn').onclick = async () => {
   await markSent(list); selected.clear(); renderList();
   toast('다운로드 폴더에 저장: ' + nm, 4000);
 };
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+$('jpgBtn').onclick = async () => {
+  const list = selPhotos();
+  for (let i = 0; i < list.length; i++) {
+    download(list[i].blob, list[i].name);
+    toast(`저장 중 ${i + 1}/${list.length}`);
+    await new Promise(r => setTimeout(r, 400));   // 연속 다운로드 간격
+  }
+  await markSent(list); selected.clear(); renderList();
+  toast(`다운로드 폴더에 ${list.length}장 저장`, 4000);
+};
 $('delBtn').onclick = async () => {
   const list = selPhotos();
   const unsent = list.filter(p => !p.sent).length;
@@ -501,7 +561,7 @@ $('csvIn').onchange = async () => {
   try {
     rooms = loadRoomsFromRows(parseCSV(decodeText(await f.arrayBuffer())));
     LS.set('rooms', rooms); LS.set('roomsMeta', { file: f.name, at: new Date().toLocaleString('ko-KR') });
-    st.b = st.f = st.r = ''; renderPick(); renderSetup();
+    st.b = st.f = st.r = ''; st.rs = []; renderPick(); renderSetup();
     toast(`호실 ${rooms.length}개 불러옴`);
   } catch (e) { toast('불러오기 실패: ' + e.message, 4000); }
 };
