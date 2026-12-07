@@ -134,15 +134,22 @@
     <div class="card">
       <h2>호실 목록 불러오기</h2>
       <div class="muted">
-        엑셀에서 <b>호실번호</b> 열 하나만 있어도 됩니다(첫 줄 제목: 호실번호).<br>
-        건물 = 호실번호 앞 2자리(예: L0), 층 = 그 뒤에서 끝 2자리를 뺀 숫자(예: L0<b>3</b>05 → 3층, L0<b>12</b>05 → 12층, L0<b>B1</b>05 → B1층).<br>
-        "건물", "층" 열을 함께 넣으면 그 값을 우선 사용합니다.<br>
-        엑셀 저장 형식은 "CSV UTF-8" 또는 "CSV(쉼표로 분리)" 모두 가능합니다.
+        엑셀 첫 줄 제목은 <b>건물</b>, <b>호실번호</b> (건물 열은 생략 가능).<br>
+        건물 열이 있으면: 호실번호에서 건물 코드를 뗀 나머지로 층을 읽습니다(예: K16 / K16305 → 3층).<br>
+        건물 열이 없으면: 아래 '건물 코드'와 앞부분이 일치하는 것을 건물로 보고, 일치하는 코드가 없으면 앞 2자리를 건물로 봅니다.<br>
+        층 = 건물 코드 뒤 숫자에서 끝 2자리를 뺀 값 (305 → 3층, 1201 → 12층, B105·007 → B1층).<br>
+        "층" 열을 넣으면 그 값을 우선 사용합니다. 저장 형식은 "CSV UTF-8" 또는 "CSV(쉼표로 분리)" 모두 가능합니다.
       </div>
       <input type="file" id="csvIn" accept=".csv,.txt,text/csv,text/plain" class="hidden">
       <button class="btn main" style="width:100%;margin-top:10px" id="csvBtn">CSV 파일 선택</button>
       <div class="muted" id="roomInfo" style="margin-top:8px"></div>
       <div id="roomPreview" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h2>건물 코드</h2>
+      <div class="muted">쉼표로 구분 (예: L0, K16, S14). 건물 열이 있는 CSV를 불러오면 자동으로 채워집니다. 고친 뒤에는 CSV를 다시 불러오세요.</div>
+      <input type="search" id="codesIn" style="margin-top:8px" autocomplete="off" autocapitalize="characters">
+      <button class="btn" style="width:100%;margin-top:8px" id="codesSave">건물 코드 저장</button>
     </div>
     <div class="card">
       <h2>저장 공간</h2>
@@ -162,7 +169,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.00';
+const APP_VER = 'v1.02';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
@@ -196,13 +203,21 @@ function dbDel(id) { return new Promise((res, rej) => { const r = tx('readwrite'
 /* ---------- 호실 목록 ---------- */
 let rooms = LS.get('rooms', []);   // [{room, bldg, floor}]
 
-function parseRoom(room) {
-  const bldg = room.slice(0, 2);
-  const rest = room.slice(2);
+// 건물 코드 목록(설정에서 입력) — 호실번호 앞부분과 가장 길게 일치하는 코드를 건물로 사용
+function getCodes() { return LS.get('bldgCodes', []); }
+function floorFromRest(rest) {
+  rest = rest.replace(/^[-_\s]+/, '');
   const m = rest.match(/^([Bb]?)(\d+?)(\d{2})(\D.*)?$/);
-  let floor = '기타';
-  if (m) floor = m[1] ? 'B' + String(parseInt(m[2], 10)) : String(parseInt(m[2], 10));
-  return { bldg, floor };
+  if (!m) return '기타';
+  const n = parseInt(m[2], 10);
+  if (m[1]) return 'B' + n;
+  return n === 0 ? 'B1' : String(n);   // 0으로 시작하는 호실(예: S14007)은 지하 1층
+}
+function parseRoom(room, codes) {
+  let bldg = '';
+  for (const c of codes || []) if (room.startsWith(c) && c.length > bldg.length) bldg = c;
+  if (!bldg) bldg = room.slice(0, 2);   // 기본: 앞 2자리
+  return { bldg, floor: floorFromRest(room.slice(bldg.length)) };
 }
 function floorKey(f) {
   if (f === '기타') return 9999;
@@ -241,22 +256,30 @@ function loadRoomsFromRows(rows) {
   let iF = head.findIndex(h => /^층|floor/i.test(h));
   let start = 1;
   if (iR < 0) { iR = 0; iB = -1; iF = -1; start = 0; }   // 제목 줄 없음 → 첫 열을 호실번호로
+  const cell = (i, c) => c >= 0 ? (rows[i][c] || '').replace(/\s/g, '').toUpperCase() : '';
+  // 건물 열 값 중 호실번호 앞부분과 일치하는 것은 건물 코드로 추가 수집
+  const codes = new Set(getCodes());
+  for (let i = start; i < rows.length; i++) { const b = cell(i, iB), r = cell(i, iR); if (b && r.startsWith(b)) codes.add(b); }
+  const codeList = [...codes];
   const seen = new Set(), out = [];
   for (let i = start; i < rows.length; i++) {
-    const room = (rows[i][iR] || '').replace(/\s/g, '').toUpperCase();
+    const room = cell(i, iR);
     if (!room || seen.has(room)) continue;
     seen.add(room);
-    const p = parseRoom(room);
-    let bldg = iB >= 0 && rows[i][iB] ? rows[i][iB] : p.bldg;
-    let floor = p.floor;
+    const bcol = cell(i, iB);
+    let bldg, floor;
+    if (bcol && room.startsWith(bcol)) { bldg = bcol; floor = floorFromRest(room.slice(bcol.length)); }
+    else { const p = parseRoom(room, codeList); bldg = bcol || p.bldg; floor = p.floor; }
     if (iF >= 0 && rows[i][iF]) {
       let fv = rows[i][iF].replace(/층|F$/gi, '').trim().toUpperCase();
       if (/^-\d+$/.test(fv)) fv = 'B' + fv.slice(1);
-      floor = fv || p.floor;
+      if (fv === '0') fv = 'B1';
+      if (fv) floor = fv;
     }
     out.push({ room, bldg, floor });
   }
   if (!out.length) throw new Error('호실번호를 찾지 못했습니다.');
+  LS.set('bldgCodes', codeList.sort());
   out.sort(cmpRoom);
   return out;
 }
@@ -482,7 +505,12 @@ $('csvIn').onchange = async () => {
     toast(`호실 ${rooms.length}개 불러옴`);
   } catch (e) { toast('불러오기 실패: ' + e.message, 4000); }
 };
+$('codesSave').onclick = () => {
+  const v = $('codesIn').value.split(/[,\s]+/).map(x => x.trim().toUpperCase()).filter(Boolean);
+  LS.set('bldgCodes', [...new Set(v)].sort()); renderSetup(); toast('건물 코드 저장 — CSV를 다시 불러오세요');
+};
 function renderSetup() {
+  $('codesIn').value = getCodes().join(', ');
   const m = LS.get('roomsMeta', null);
   $('roomInfo').textContent = rooms.length ? `현재 목록: ${m ? m.file + ' · ' + m.at + ' · ' : ''}호실 ${rooms.length}개, 건물 ${bldgs().length}개` : '불러온 호실 목록 없음';
   const rowsHtml = bldgs().map(b => `<tr><td>${b}</td><td>${floorsOf(b).map(floorLabel).join(', ')}</td><td>${rooms.filter(r => r.bldg === b).length}실</td></tr>`).join('');
