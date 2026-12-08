@@ -75,7 +75,7 @@
   .cur .room.multi { font-size:26px; word-break:break-all; }
   table.t { width:100%; border-collapse:collapse; font-size:13px; }
   table.t td { border-bottom:1px solid var(--line); padding:6px 4px; }
-  .planbox { position:relative; height:380px; overflow:hidden; background:#fff; border:1px solid var(--line); border-radius:8px; touch-action:none; margin-top:8px; }
+  .planbox { position:relative; height:190px; overflow:hidden; background:#fff; border:1px solid var(--line); border-radius:8px; touch-action:none; margin-top:8px; }
   .planbox img { position:absolute; left:0; top:0; transform-origin:0 0; max-width:none; user-select:none; -webkit-user-drag:none; pointer-events:none; }
   .planbox .msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; color:var(--sub); font-size:14px; padding:20px; }
   .pin { position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%; background:#e53935; border:3px solid #fff; box-shadow:0 0 0 2px #e53935, 0 1px 4px rgba(0,0,0,.5); pointer-events:none; }
@@ -148,13 +148,11 @@
       <div class="muted" style="font-size:12px;margin-top:6px">한 손가락으로 누르면 핀 · 두 손가락으로 이동/확대</div>
       <div class="planbox" id="planBox"><img id="planImg" alt=""><div class="msg hidden" id="planMsg"></div></div>
       <div class="planbar">
-        <button class="btn" id="pzIn">＋</button>
-        <button class="btn" id="pzOut">－</button>
-        <button class="btn" id="pzFit">전체</button>
-        <button class="btn" id="pinClear">핀 지우기</button>
+        <label class="chk" style="flex:1;margin:0"><input type="checkbox" id="noRoomChk">호실 미지정</label>
+        <button class="btn" id="pzFit" style="flex:none;width:72px">전체</button>
+        <button class="btn" id="pinClear" style="flex:none;width:88px">핀 지우기</button>
       </div>
-      <div class="planbar"><button class="btn" id="pinSaveRoom">현재 핀을 이 호실 위치로 저장</button></div>
-      <div class="pinfo" id="pinInfo"></div>
+      <div class="planbar hidden" id="pinSaveRow"><button class="btn" id="pinSaveRoom">현재 핀을 이 호실 위치로 등록</button></div>
       </div>
     </div>
     <div class="last hidden card" id="lastBox"><img id="lastImg" alt=""><div id="lastName"></div></div>
@@ -279,7 +277,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.08';
+const APP_VER = 'v1.09';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
@@ -458,11 +456,11 @@ $('mgrid').onclick = e => {
   renderPick();
 };
 $('mClear').onclick = () => { st.rs = []; renderPick(); };
-$('selR').onchange = e => { st.r = e.target.value; saveSt(); renderCur(); };
+$('selR').onchange = e => { st.r = e.target.value; st.noRoom = !st.r && st.noRoom; saveSt(); renderCur(); };
 function stepRoom(d) {
   const list = roomsOf(st.b, st.f), i = list.findIndex(r => r.room === st.r);
   const n = list[i + d]; if (!n) return;
-  st.r = n.room; $('selR').value = st.r; saveSt(); renderCur();
+  st.r = n.room; st.noRoom = false; $('selR').value = st.r; saveSt(); renderCur();
 }
 $('prevR').onclick = () => stepRoom(-1);
 $('nextR').onclick = () => stepRoom(1);
@@ -487,7 +485,7 @@ $('qres').onclick = e => {
       if (st.rs.length >= MAXM) { renderPick(); toast(`최대 ${MAXM}개까지 선택할 수 있습니다`); return; }
       st.rs.push(r.room);
     }
-  } else { st.b = r.bldg; st.f = r.floor; st.r = r.room; }
+  } else { st.b = r.bldg; st.f = r.floor; st.r = r.room; st.noRoom = false; }
   renderPick(); toast(r.room + ' 선택');
 };
 
@@ -579,12 +577,13 @@ function drawMarks() {
     }
   }
   $('planSum').textContent = !plan ? '도면 없음' : (st.pin ? '핀 지정됨' : '핀 미지정');
-  const info = $('pinInfo');
-  if (!plan) info.innerHTML = '위치: <b class="no">도면 없음</b> (사진만 저장)';
-  else if (st.pin) info.innerHTML = '위치: <b class="ok">지정됨</b> — 촬영하면 이 층 도면에 핀을 표시해 함께 저장합니다.';
-  else info.innerHTML = '위치: <b class="no">미지정</b> — 도면을 눌러 촬영 위치를 지정하세요.';
-  $('pinSaveRoom').disabled = !(plan && st.pin && !st.multi && st.r);
-  $('pinSaveRoom').textContent = st.r && !st.multi ? `현재 핀을 ${st.r} 위치로 저장` : '현재 핀을 호실 위치로 저장';
+  $('noRoomChk').checked = !st.multi && !!st.noRoom;
+  $('noRoomChk').disabled = st.multi;
+  // 도면에서 위치를 찾지 못한 호실을 골랐을 때만 '호실 위치 등록' 버튼 표시
+  const needReg = plan && !st.multi && st.r && !(plan.rooms && plan.rooms[st.r]);
+  $('pinSaveRow').classList.toggle('hidden', !needReg);
+  $('pinSaveRoom').disabled = !st.pin;
+  $('pinSaveRoom').textContent = st.pin ? `현재 핀을 ${st.r} 위치로 등록 (도면에 위치 없음)` : `${st.r}: 도면에 위치 없음 — 핀을 찍은 뒤 등록`;
 }
 // 터치: 한 손가락 = 핀 지정만, 두 손가락 = 이동·확대/축소 (실수로 도면이 움직이지 않도록)
 // PC 마우스: 끌기 = 이동, 휠 = 확대/축소
@@ -633,11 +632,8 @@ function drawMarks() {
   box.addEventListener('pointercancel', e => end(e, true));
   box.addEventListener('wheel', e => { if (!plan) return; e.preventDefault(); const r = rect(); zoomAt(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
 })();
-function tapAt(sx, sy) {
-  const x = (sx - view.tx) / (plan.w * view.s), y = (sy - view.ty) / (plan.h * view.s);
-  if (x < 0 || y < 0 || x > 1 || y > 1) return;
-  st.pin = { x, y };
-  // 누른 곳에서 가장 가까운 실번호 위치(도면 긴 변의 4% 이내)를 그 호실로 판단
+// 도면 좌표 (x, y)에서 가장 가까운 실번호 위치(도면 긴 변의 4% 이내)의 호실
+function nearRoom(x, y) {
   const L = Math.max(plan.w, plan.h);
   let best = null, bd = 0.04;
   for (const r of roomsOf(st.b, st.f)) {
@@ -645,6 +641,14 @@ function tapAt(sx, sy) {
     const d = Math.hypot((rp.x - x) * plan.w, (rp.y - y) * plan.h) / L;
     if (d < bd) { bd = d; best = r.room; }
   }
+  return best;
+}
+function tapAt(sx, sy) {
+  const x = (sx - view.tx) / (plan.w * view.s), y = (sy - view.ty) / (plan.h * view.s);
+  if (x < 0 || y < 0 || x > 1 || y > 1) return;
+  st.pin = { x, y };
+  const best = nearRoom(x, y);
+  if (!st.multi && st.noRoom) { st.r = ''; saveSt(); renderCur(); return; }   // '호실 미지정' 체크 중: 핀만 이동
   if (!st.multi) {
     const nr = best || '';
     if (nr !== st.r) toast(nr ? nr + ' 선택' : '호실 미지정 위치');
@@ -654,8 +658,13 @@ function tapAt(sx, sy) {
   }
   saveSt(); renderCur();
 }
-$('pzIn').onclick = () => { const { w, h } = boxSize(); zoomAt(1.6, w / 2, h / 2); };
-$('pzOut').onclick = () => { const { w, h } = boxSize(); zoomAt(1 / 1.6, w / 2, h / 2); };
+// 호실 미지정: 체크하면 핀은 그대로 두고 호실만 비움(파일명 = 동_층). 해제하면 핀 근처 호실을 다시 찾음
+$('noRoomChk').onchange = e => {
+  st.noRoom = e.target.checked;
+  if (st.noRoom) { st.r = ''; lastFocus = ''; $('selR').value = ''; }
+  else if (st.pin && plan) { const r = nearRoom(st.pin.x, st.pin.y); if (r) { st.r = r; lastFocus = r; $('selR').value = r; } }
+  saveSt(); renderCur();
+};
 $('pzFit').onclick = fitView;
 $('pinClear').onclick = () => { st.pin = null; saveSt(); drawMarks(); };
 $('pinSaveRoom').onclick = async () => {
