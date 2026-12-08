@@ -52,21 +52,42 @@
   .ph .only { position:absolute; bottom:22px; right:4px; background:#757575; color:#fff; font-size:10px; padding:1px 5px; border-radius:8px; }
   .ph .sent { position:absolute; top:4px; right:4px; background:var(--ok); color:#fff; font-size:10px; padding:1px 5px; border-radius:8px; }
   .muted { color:var(--sub); font-size:13px; line-height:1.5; }
-  .toast { position:fixed; left:50%; bottom:110px; transform:translateX(-50%); background:#222; color:#fff; padding:10px 16px; border-radius:20px; font-size:14px; z-index:20; max-width:90%; text-align:center; display:none; }
+  .toast { position:fixed; left:50%; bottom:150px; transform:translateX(-50%); background:#222; color:#fff; padding:10px 16px; border-radius:20px; font-size:14px; z-index:20; max-width:90%; text-align:center; display:none; }
   .hidden { display:none !important; }
   .foldhead { display:flex; align-items:center; gap:8px; width:100%; border:0; background:none; padding:4px 0; font-size:15px; font-weight:700; color:var(--text); text-align:left; }
   .foldhead .sum { flex:1; font-weight:400; color:var(--sub); font-size:14px; text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .foldhead .arw { color:var(--sub); transition:transform .15s; }
   .foldhead.open .arw { transform:rotate(180deg); }
   .shootbar { position:fixed; left:0; right:0; bottom:0; z-index:6; background:#fff; border-top:1px solid var(--line); box-shadow:0 -2px 8px rgba(0,0,0,.08);
-              padding:8px 12px calc(8px + env(safe-area-inset-bottom)); display:flex; gap:10px; align-items:center; }
+              padding:6px 12px calc(8px + env(safe-area-inset-bottom)); }
+  .shootbar .barrow { display:flex; gap:6px; align-items:center; }
+  .shootbar .lastrow { display:flex; gap:8px; align-items:center; padding-bottom:6px; margin-bottom:6px; border-bottom:1px solid var(--line); }
+  .shootbar .lastrow img { width:32px; height:32px; object-fit:cover; border-radius:4px; border:1px solid var(--line); }
+  .shootbar .lastrow div { font-size:12px; color:var(--sub); word-break:break-all; }
+  .shootbar .side { flex:none; min-height:56px; width:52px; padding:2px; font-size:18px; flex-direction:column; line-height:1.1; }
+  .shootbar .side small { font-size:10px; color:var(--sub); }
+  .camview { position:fixed; inset:0; z-index:40; background:#000; color:#fff; }
+  .camview video { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+  .camflash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; transition:opacity .15s; }
+  .camtop { position:absolute; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:center; padding:10px 12px; background:rgba(0,0,0,.45); font-size:13px; }
+  .camtop button { background:#fff; color:#000; border:0; border-radius:6px; padding:8px 14px; font-size:15px; }
+  .cambot { position:absolute; left:0; right:0; bottom:0; padding:10px 12px calc(12px + env(safe-area-inset-bottom)); background:rgba(0,0,0,.55); }
+  .camroom { text-align:center; margin-bottom:8px; } .camroom b { font-size:24px; display:block; } .camroom span { font-size:12px; opacity:.85; }
+  .camctl { display:flex; align-items:center; justify-content:space-around; }
+  .cambtn { background:rgba(255,255,255,.18); color:#fff; border:0; border-radius:10px; width:84px; height:56px; font-size:18px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .cambtn small { font-size:11px; } .cambtn:disabled { opacity:.35; }
+  .shutter { width:76px; height:76px; border-radius:50%; background:#fff; border:5px solid rgba(255,255,255,.5); box-shadow:0 0 0 3px #fff inset; }
+  .shutter:active { transform:scale(.93); background:#ddd; }
+  .camlast { display:flex; gap:8px; align-items:center; margin-top:8px; font-size:12px; min-height:32px; }
+  .camlast img { width:32px; height:32px; object-fit:cover; border-radius:4px; }
+  .camlast img:not([src]) { display:none; }
   .shootbar .cur { flex:1; min-width:0; text-align:left; padding:0; }
   .shootbar .cur .room { font-size:22px; }
   .shootbar .cur .room.multi { font-size:16px; }
   .shootbar .cur .room.none { font-size:16px; color:var(--warn); }
   .shootbar .cur .next { font-size:11px; }
   .shootbar .shoot { width:auto; flex:none; min-height:56px; margin:0; padding:0 22px; font-size:18px; }
-  body.has-bar main { padding-bottom:110px; }
+  body.has-bar main { padding-bottom:140px; }
   .chk { display:flex; align-items:center; gap:8px; margin:10px 0 2px; font-size:15px; }
   .chk input { width:22px; height:22px; }
   .mgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px; max-height:260px; overflow:auto; }
@@ -75,7 +96,7 @@
   .cur .room.multi { font-size:26px; word-break:break-all; }
   table.t { width:100%; border-collapse:collapse; font-size:13px; }
   table.t td { border-bottom:1px solid var(--line); padding:6px 4px; }
-  .planbox { position:relative; height:190px; overflow:hidden; background:#fff; border:1px solid var(--line); border-radius:8px; touch-action:none; margin-top:8px; }
+  .planbox { position:relative; height:190px; min-height:190px; overflow:hidden; background:#fff; border:1px solid var(--line); border-radius:8px; touch-action:none; margin-top:8px; }
   .planbox img { position:absolute; left:0; top:0; transform-origin:0 0; max-width:none; user-select:none; -webkit-user-drag:none; pointer-events:none; }
   .planbox .msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; color:var(--sub); font-size:14px; padding:20px; }
   .pin { position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%; background:#e53935; border:3px solid #fff; box-shadow:0 0 0 2px #e53935, 0 1px 4px rgba(0,0,0,.5); pointer-events:none; }
@@ -155,7 +176,6 @@
       <div class="planbar hidden" id="pinSaveRow"><button class="btn" id="pinSaveRoom">현재 핀을 이 호실 위치로 등록</button></div>
       </div>
     </div>
-    <div class="last hidden card" id="lastBox"><img id="lastImg" alt=""><div id="lastName"></div></div>
   </section>
 
   <!-- 목록 -->
@@ -263,12 +283,32 @@
 </main>
 
 <div class="shootbar" id="shootBar">
-  <div class="cur">
-    <div class="room" id="curRoom">-</div>
-    <div class="next" id="nextName"></div>
+  <div class="lastrow hidden" id="lastBox"><img id="lastImg" alt=""><div id="lastName"></div></div>
+  <div class="barrow">
+    <div class="cur">
+      <div class="room" id="curRoom">-</div>
+      <div class="next" id="nextName"></div>
+    </div>
+    <button class="btn side" id="importBtn" title="갤러리에서 가져오기">🖼<small>가져오기</small></button>
+    <button class="btn side" id="burstBtn" title="연속 촬영">⏩<small>연속</small></button>
+    <button class="btn main shoot" id="shootBtn">📷 촬영</button>
   </div>
-  <button class="btn main shoot" id="shootBtn">📷 촬영</button>
   <input type="file" id="cam" accept="image/*" capture="environment" class="hidden">
+  <input type="file" id="gal" accept="image/*" multiple class="hidden">
+</div>
+<div class="camview hidden" id="camView">
+  <video id="camVideo" playsinline muted autoplay></video>
+  <div class="camflash" id="camFlash"></div>
+  <div class="camtop"><span id="camInfo"></span><button id="camClose">닫기</button></div>
+  <div class="cambot">
+    <div class="camroom"><b id="camRoom"></b><span id="camNext"></span></div>
+    <div class="camctl">
+      <button class="cambtn" id="camPrev">◀<small>이전 호실</small></button>
+      <button class="shutter" id="camShutter" aria-label="촬영"></button>
+      <button class="cambtn" id="camNextR">▶<small>다음 호실</small></button>
+    </div>
+    <div class="camlast"><img id="camLastImg" alt=""><span id="camLastName"></span></div>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 <div class="viewer hidden" id="viewer">
@@ -277,7 +317,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.09';
+const APP_VER = 'v1.10';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
@@ -442,6 +482,7 @@ function renderCur() {
   const list = roomsOf(st.b, st.f), i = list.findIndex(r => r.room === st.r);
   $('prevR').disabled = i <= 0; $('nextR').disabled = !list.length || i >= list.length - 1;
   const d = $('dt').value || todayISO();
+  if (camStream) camRender();
   $('pickSum').textContent = st.b ? `${st.b} · ${floorLabel(st.f)} · ${st.multi ? (k || '선택 없음') : (st.r || '미지정')} · ${d.slice(2).replace(/-/g, '.')}` : '';
   planSync();
 }
@@ -532,6 +573,20 @@ async function planSync(force) {
   }
   drawMarks();
 }
+// 도면 칸 높이: 화면 맨 위로 스크롤했을 때 남는 공간 전부 (최소 190px)
+function sizePlan() {
+  const box = $('planBox'), body = $('planBody');
+  if (body.classList.contains('hidden') || $('tab-shoot').classList.contains('hidden')) return;
+  const r = box.getBoundingClientRect(), top = r.top + window.scrollY;
+  const below = $('planCard').getBoundingClientRect().bottom - r.bottom + 12;
+  const h = Math.max(190, Math.floor(window.innerHeight - top - below - $('shootBar').offsetHeight - 4));
+  if (Math.abs(h - box.clientHeight) > 2) {
+    const wasFit = Math.abs(view.s - view.fit) < 1e-9;
+    box.style.height = h + 'px';
+    if (plan) { if (wasFit) fitView(); else applyView(); }
+  }
+}
+window.addEventListener('resize', () => sizePlan());
 function boxSize() { const b = $('planBox'); return { w: b.clientWidth, h: b.clientHeight }; }
 function applyView() { $('planImg').style.transform = `translate(${view.tx}px,${view.ty}px) scale(${view.s})`; drawMarks(); }
 function fitView() {
@@ -581,7 +636,9 @@ function drawMarks() {
   $('noRoomChk').disabled = st.multi;
   // 도면에서 위치를 찾지 못한 호실을 골랐을 때만 '호실 위치 등록' 버튼 표시
   const needReg = plan && !st.multi && st.r && !(plan.rooms && plan.rooms[st.r]);
+  const regWas = $('pinSaveRow').classList.contains('hidden');
   $('pinSaveRow').classList.toggle('hidden', !needReg);
+  if (regWas === !!needReg) setTimeout(sizePlan, 0);
   $('pinSaveRoom').disabled = !st.pin;
   $('pinSaveRoom').textContent = st.pin ? `현재 핀을 ${st.r} 위치로 등록 (도면에 위치 없음)` : `${st.r}: 도면에 위치 없음 — 핀을 찍은 뒤 등록`;
 }
@@ -734,11 +791,10 @@ const imgOf = p => p.thumb || p.blob;
 
 /* ---------- 촬영 ---------- */
 $('shootBtn').onclick = () => { if (!curKey()) { toast('호실을 선택하세요'); return; } $('cam').value = ''; $('cam').click(); };
-$('cam').onchange = async () => {
-  const f = $('cam').files[0]; $('cam').value = ''; if (!f) return;
+// 사진 1장 저장 (기본 카메라·연속 촬영·가져오기 공통)
+async function saveCapture(f, quiet) {
   const room = curKey(), ymd = dateStr();
-  if (!room) { toast('호실을 선택하세요'); return; }
-  toast('저장 중…', 10000);
+  if (!room) { toast('호실을 선택하세요'); return null; }
   const seq = takeSeq(room, ymd);
   const name = makeName(room, ymd, seq);
   try {
@@ -750,13 +806,90 @@ $('cam').onchange = async () => {
       const d = `${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6)}`;
       locImg = await makeLocImg(plan, pin, `${room}  ${d}  ${name}`, planBmp);
     }
-    await dbAdd({ name, room, date: ymd, seq, ts: Date.now(), sent: false, type: f.type || 'image/jpeg', blob: f, thumb, pin, planKey, locImg });
-  } catch (e) { toast('저장 실패: ' + (e && e.message || e), 4000); return; }
-  $('lastImg').src = URL.createObjectURL(f);
-  $('lastName').textContent = '저장됨: ' + name;
-  $('lastBox').classList.remove('hidden');
+    await dbAdd({ name, room, date: ymd, seq, ts: Date.now(), sent: false, type: 'image/jpeg', blob: f, thumb, pin, planKey, locImg });
+    showLast(thumb || f, name);
+  } catch (e) { toast('저장 실패: ' + (e && e.message || e), 4000); return null; }
   renderCur(); updateCount();
-  toast('저장: ' + name + (plan && st.pin ? ' (+위치 도면)' : ''));
+  if (!quiet) toast('저장: ' + name + (plan && st.pin ? ' (+위치 도면)' : ''));
+  return name;
+}
+let lastUrl = null;
+function showLast(blob, name) {
+  if (lastUrl) URL.revokeObjectURL(lastUrl);
+  lastUrl = URL.createObjectURL(blob);
+  $('lastImg').src = lastUrl; $('lastName').textContent = '저장됨: ' + name;
+  $('camLastImg').src = lastUrl; $('camLastName').textContent = name;
+  $('lastBox').classList.remove('hidden');
+  sizePlan();
+}
+$('cam').onchange = async () => {
+  const f = $('cam').files[0]; $('cam').value = ''; if (!f) return;
+  toast('저장 중…', 10000);
+  await saveCapture(f);
+};
+
+/* ---------- 갤러리에서 여러 장 가져오기 (현재 호실·핀으로 저장) ---------- */
+$('importBtn').onclick = () => { if (!curKey()) { toast('호실을 선택하세요'); return; } $('gal').value = ''; $('gal').click(); };
+$('gal').onchange = async () => {
+  const fs = [...$('gal').files].sort((a, b) => a.lastModified - b.lastModified); $('gal').value = '';
+  if (!fs.length) return;
+  if (!confirm(`${fs.length}장을 ${curKey()} (으)로 저장합니다.` + (plan && st.pin ? '\n현재 핀 위치도 함께 저장됩니다.' : ''))) return;
+  let n = 0;
+  for (const f of fs) { toast(`가져오는 중 ${n + 1}/${fs.length}`, 10000); if (await saveCapture(f, true)) n++; }
+  toast(`${n}장 가져옴`);
+};
+
+/* ---------- 연속 촬영 (앱 안 카메라) ---------- */
+let camStream = null, camCap = null, camBusy = 0;
+async function camOpen() {
+  if (!curKey()) { toast('호실을 선택하세요'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('이 브라우저에서는 연속 촬영을 쓸 수 없습니다', 3500); return; }
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ audio: false,
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 4032 }, height: { ideal: 3024 } } });
+  } catch (e) { toast('카메라를 열 수 없습니다: ' + (e && e.message || e), 4000); return; }
+  const v = $('camVideo'); v.srcObject = camStream; await v.play().catch(() => {});
+  const track = camStream.getVideoTracks()[0];
+  camCap = (window.ImageCapture && track) ? new ImageCapture(track) : null;
+  const set = track && track.getSettings ? track.getSettings() : {};
+  $('camInfo').textContent = set.width ? `미리보기 ${set.width}×${set.height}` : '';
+  $('camView').classList.remove('hidden');
+  camRender();
+}
+function camClose() {
+  if (camStream) camStream.getTracks().forEach(t => t.stop());
+  camStream = null; camCap = null; $('camVideo').srcObject = null;
+  $('camView').classList.add('hidden');
+  renderCur();
+}
+function camRender() {
+  const k = curKey();
+  $('camRoom').textContent = !st.multi && !st.r ? `호실 미지정 (${st.b} ${floorLabel(st.f)})` : (k || '-');
+  $('camNext').textContent = (k ? makeName(k, dateStr(), peekSeq(k, dateStr())) : '') + (plan && st.pin ? ' · 핀 있음' : '');
+  const list = roomsOf(st.b, st.f), i = list.findIndex(r => r.room === st.r);
+  $('camPrev').disabled = st.multi || i <= 0; $('camNextR').disabled = st.multi || !list.length || i >= list.length - 1;
+}
+async function camGrab() {
+  if (camCap) {   // 가능하면 카메라 최대 해상도로 촬영
+    try { return await camCap.takePhoto(); } catch (e) {}
+  }
+  const v = $('camVideo'), c = document.createElement('canvas');
+  c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.92));
+}
+$('burstBtn').onclick = camOpen;
+$('camClose').onclick = camClose;
+$('camPrev').onclick = () => { stepRoom(-1); camRender(); };
+$('camNextR').onclick = () => { stepRoom(1); camRender(); };
+$('camShutter').onclick = async () => {
+  if (!camStream) return;
+  const fl = $('camFlash'); fl.style.opacity = '.7'; setTimeout(() => fl.style.opacity = '0', 120);
+  camBusy++;
+  try {
+    const blob = await camGrab();
+    if (blob) { await saveCapture(blob, true); camRender(); }
+  } finally { camBusy--; }
 };
 
 /* ---------- 목록 ---------- */
@@ -1197,6 +1330,7 @@ document.addEventListener('click', e => {
   const h = e.target.closest('.foldhead'); if (!h) return;
   const body = $(h.dataset.fold), open = body.classList.toggle('hidden') === false;
   h.classList.toggle('open', open);
+  sizePlan();
   if (open && h.dataset.fold === 'planBody') {
     fitView();
     if (pendingFocus) focusAt(pendingFocus.x, pendingFocus.y);
@@ -1212,7 +1346,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.body.classList.toggle('has-bar', b.dataset.tab === 'shoot');
   if (b.dataset.tab === 'list') renderList();
   if (b.dataset.tab === 'setup') { renderSetup(); renderPlanList(); drRender(); }
-  if (b.dataset.tab === 'shoot') { renderCur(); if (needFit) fitView(); }
+  if (b.dataset.tab === 'shoot') { renderCur(); sizePlan(); if (needFit) fitView(); }
 });
 
 /* ---------- 시작 ---------- */
