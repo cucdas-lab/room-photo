@@ -224,6 +224,26 @@
       <div id="planList" class="muted"></div>
     </div>
     <div class="card">
+      <h2>두레이 드라이브 연결 (시험)</h2>
+      <div class="muted">개인 인증 토큰은 이 휴대폰의 앱 저장공간에만 보관되며, 두레이 API 호출에만 사용됩니다. 대화창 등 다른 곳에 붙여 넣지 마세요.</div>
+      <label class="f">API 주소</label>
+      <input type="search" id="drApi" autocomplete="off" placeholder="https://api.gov-dooray.com">
+      <label class="f">파일 서버 주소</label>
+      <input type="search" id="drFile" autocomplete="off" placeholder="https://file-api.gov-dooray.com">
+      <label class="f">개인 인증 토큰</label>
+      <input type="password" id="drTok" autocomplete="off" placeholder="토큰 입력 후 저장">
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="drSave">저장</button>
+        <button class="btn danger" id="drForget">토큰 삭제</button>
+      </div>
+      <button class="btn main" style="width:100%;margin-top:8px" id="drTest">1단계: 연결 테스트 (읽기만)</button>
+      <div class="row" style="margin-top:8px">
+        <div><label class="f">업로드 시험 드라이브</label><select id="drDrive"></select></div>
+      </div>
+      <button class="btn" style="width:100%;margin-top:8px" id="drUpTest" disabled>2단계: 시험 파일 1개 업로드</button>
+      <div class="muted" id="drOut" style="margin-top:8px;white-space:pre-wrap;word-break:break-all"></div>
+    </div>
+    <div class="card">
       <h2>저장 공간</h2>
       <div class="muted" id="storeInfo"></div>
       <div class="muted" style="margin-top:6px">
@@ -241,7 +261,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.05';
+const APP_VER = 'v1.06';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
@@ -1065,12 +1085,79 @@ $('planList').onclick = async e => {
   await pDel(b.dataset.pdel); renderPlanList(); planSync(true);
 };
 
+/* ---------- 두레이 드라이브 연결 시험 ---------- */
+const DR = Object.assign({ api: 'https://api.gov-dooray.com', file: 'https://file-api.gov-dooray.com', tok: '' }, LS.get('dooray', {}));
+function drRender() {
+  $('drApi').value = DR.api; $('drFile').value = DR.file;
+  $('drTok').value = ''; $('drTok').placeholder = DR.tok ? '저장됨 (끝자리 ' + DR.tok.slice(-4) + ')' : '토큰 입력 후 저장';
+}
+$('drSave').onclick = () => {
+  DR.api = $('drApi').value.trim().replace(/\/+$/, '') || DR.api;
+  DR.file = $('drFile').value.trim().replace(/\/+$/, '') || DR.file;
+  const t = $('drTok').value.trim(); if (t) DR.tok = t;
+  LS.set('dooray', DR); drRender(); toast('두레이 설정 저장');
+};
+$('drForget').onclick = () => { DR.tok = ''; LS.set('dooray', DR); drRender(); toast('토큰 삭제'); };
+const drHead = () => ({ Authorization: 'dooray-api ' + DR.tok });
+function drLog(t) { $('drOut').textContent += t + '\n'; }
+async function drCall(url, opt) {
+  try {
+    const r = await fetch(url, opt);
+    const text = await r.text();
+    let j = null; try { j = JSON.parse(text); } catch (e) {}
+    return { ok: r.ok, status: r.status, j, text };
+  } catch (e) {
+    return { ok: false, status: 0, err: String(e && e.message || e) };
+  }
+}
+function drExplain(r) {
+  if (r.status === 0) return `요청 차단 또는 통신 실패 (${r.err}) — 브라우저가 외부 사이트에서의 호출을 막았을 가능성(CORS)이 큽니다.`;
+  if (r.status === 401 || r.status === 403) return `인증 실패 (HTTP ${r.status}) — 토큰 또는 권한을 확인하세요.`;
+  return `HTTP ${r.status}: ${(r.text || '').slice(0, 300)}`;
+}
+$('drTest').onclick = async () => {
+  $('drOut').textContent = '';
+  if (!DR.tok) { drLog('토큰을 먼저 저장하세요.'); return; }
+  drLog('드라이브 목록 조회 중… ' + DR.api);
+  const r = await drCall(DR.api + '/drive/v1/drives?type=private', { headers: drHead() });
+  if (!r.ok) { drLog('실패: ' + drExplain(r)); return; }
+  const list = (r.j && r.j.result) || [];
+  drLog(`성공: 개인 드라이브 ${list.length}개`);
+  const r2 = await drCall(DR.api + '/drive/v1/drives?type=team', { headers: drHead() });
+  const list2 = r2.ok ? ((r2.j && r2.j.result) || []) : [];
+  if (r2.ok) drLog(`팀(프로젝트) 드라이브 ${list2.length}개`); else drLog('팀 드라이브 조회: ' + drExplain(r2));
+  const all = [...list.map(d => ({ id: d.id, nm: '개인' + (d.name ? ' · ' + d.name : '') })),
+               ...list2.map(d => ({ id: d.id, nm: '팀 · ' + (d.name || (d.project && (d.project.code || d.project.name)) || d.id) }))];
+  $('drDrive').innerHTML = all.map(d => `<option value="${d.id}">${d.nm}</option>`).join('');
+  $('drUpTest').disabled = !all.length;
+  drLog('응답 예시: ' + JSON.stringify(list[0] || list2[0] || {}).slice(0, 300));
+};
+// 2단계: 드라이브 최상위 폴더에 작은 텍스트 파일 1개 업로드
+$('drUpTest').onclick = async () => {
+  $('drOut').textContent = '';
+  const did = $('drDrive').value; if (!did) return;
+  if (!confirm('선택한 드라이브 최상위 폴더에 "호실사진앱_연결테스트.txt" 파일 1개를 올립니다. 진행할까요?')) return;
+  drLog('최상위 폴더 찾는 중…');
+  const r = await drCall(`${DR.api}/drive/v1/drives/${did}/files?type=folder&subTypes=root`, { headers: drHead() });
+  if (!r.ok) { drLog('실패: ' + drExplain(r)); return; }
+  const root = ((r.j && r.j.result) || [])[0];
+  drLog('응답: ' + JSON.stringify(r.j && r.j.result || r.j).slice(0, 300));
+  if (!root) { drLog('최상위 폴더를 찾지 못했습니다.'); return; }
+  const fd = new FormData();
+  fd.append('file', new Blob([`호실사진앱 연결 테스트 ${new Date().toLocaleString('ko-KR')}\n`], { type: 'text/plain' }), '호실사진앱_연결테스트.txt');
+  drLog('업로드 중… ' + DR.file);
+  const u = await drCall(`${DR.file}/drive/v1/drives/${did}/files?parentId=${root.id}`, { method: 'POST', headers: drHead(), body: fd });
+  if (!u.ok) { drLog('업로드 실패: ' + drExplain(u)); return; }
+  drLog('업로드 성공: ' + JSON.stringify(u.j && u.j.result || u.j).slice(0, 300));
+  drLog('두레이 드라이브에서 파일을 확인한 뒤 지워 주세요.');
+};
+
 /* ---------- 탭 ---------- */
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
   ['shoot', 'list', 'setup'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
   if (b.dataset.tab === 'list') renderList();
-  if (b.dataset.tab === 'setup') { renderSetup(); renderPlanList(); }
+  if (b.dataset.tab === 'setup') { renderSetup(); renderPlanList(); drRender(); }
   if (b.dataset.tab === 'shoot') { renderCur(); if (needFit) fitView(); }
 });
 
