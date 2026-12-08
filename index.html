@@ -341,7 +341,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.12';
+const APP_VER = 'v1.13';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
@@ -863,6 +863,19 @@ $('gal').onchange = async () => {
   toast(`${n}장 가져옴`);
 };
 
+/* ---------- 뒤로가기: 열린 화면만 닫고 앱은 유지 ---------- */
+// 연속촬영·호실 입력·크게 보기 화면을 열 때 기록을 하나 쌓아 두고, 뒤로가기를 누르면 그 화면만 닫는다.
+const overlays = [];   // 닫는 함수들 (나중에 연 것이 위)
+function pushOverlay(close) { overlays.push(close); history.pushState({ ov: overlays.length }, ''); return overlays.length; }
+function popOverlay(depth) {   // depth 층까지 닫기 (기본: 맨 위 하나). popstate에서 실제로 닫힘
+  const n = depth ? overlays.length - depth + 1 : 1;
+  if (overlays.length && n > 0) history.go(-n);
+}
+window.addEventListener('popstate', e => {
+  const keep = (e.state && e.state.ov) || 0;
+  while (overlays.length > keep) { const close = overlays.pop(); close(); }
+});
+
 /* ---------- 연속 촬영 (앱 안 카메라) ---------- */
 let camStream = null, camCap = null, camBusy = 0;
 async function camOpen() {
@@ -878,9 +891,12 @@ async function camOpen() {
   const set = track && track.getSettings ? track.getSettings() : {};
   $('camInfo').textContent = set.width ? `미리보기 ${set.width}×${set.height}` : '';
   $('camView').classList.remove('hidden');
+  camDepth = pushOverlay(camCloseNow);
   camRender();
 }
-function camClose() {
+let camDepth = 0;
+function camClose() { popOverlay(camDepth); }   // 호실 입력 창이 열려 있어도 함께 닫힘
+function camCloseNow() {
   $('camPick').classList.add('hidden');
   if (camStream) camStream.getTracks().forEach(t => t.stop());
   camStream = null; camCap = null; $('camVideo').srcObject = null;
@@ -905,8 +921,12 @@ async function camGrab() {
 }
 $('burstBtn').onclick = camOpen;
 // 연속촬영 중 호실 번호 입력: 전체 건물에서 검색 (숫자만 입력해도 됨: 8201 → L8201)
-$('camRoomBtn').onclick = () => { $('camQ').value = ''; $('camRes').innerHTML = ''; $('camPick').classList.remove('hidden'); setTimeout(() => $('camQ').focus(), 50); };
-$('camPickClose').onclick = () => $('camPick').classList.add('hidden');
+function camPickHide() { $('camPick').classList.add('hidden'); }
+$('camRoomBtn').onclick = () => {
+  $('camQ').value = ''; $('camRes').innerHTML = ''; $('camPick').classList.remove('hidden');
+  pushOverlay(camPickHide); setTimeout(() => $('camQ').focus(), 50);
+};
+$('camPickClose').onclick = () => popOverlay();
 $('camQ').oninput = () => {
   const v = $('camQ').value.replace(/\s/g, '').toUpperCase();
   if (!v) { $('camRes').innerHTML = ''; return; }
@@ -930,12 +950,12 @@ $('camRes').onclick = e => {
   const r = rooms.find(x => x.room === b.dataset.r); if (!r) return;
   st.multi = false; st.rs = []; st.noRoom = false;
   st.b = r.bldg; st.f = r.floor; st.r = r.room;
-  $('camPick').classList.add('hidden');
+  popOverlay();
   renderPick(); camRender(); toast(r.room + ' 선택');
 };
 $('camNone').onclick = () => {
   st.multi = false; st.rs = []; st.r = ''; st.noRoom = true; lastFocus = '';
-  $('camPick').classList.add('hidden');
+  popOverlay();
   renderPick(); camRender();
 };
 $('camClose').onclick = camClose;
@@ -1016,14 +1036,15 @@ function vRender() {
 }
 async function openViewer(p) {
   vCur = p; vLocMode = false; vLocBlob = p.locImg || null;
-  $('viewer').classList.remove('hidden'); vRender();
+  $('viewer').classList.remove('hidden'); pushOverlay(viewerCloseNow); vRender();
   if (!vLocBlob && p.pin && p.planKey) {   // 원본만 삭제한 사진: 현재 도면에 핀 좌표로 다시 그림
     const pl = await pGet(p.planKey);
     if (pl && vCur === p) { vLocBlob = await makeLocImg(pl, p.pin, p.name + ' (현재 도면 기준)'); vRender(); }
   }
 }
 $('vPip').onclick = () => { if (!vLocBlob) return; vLocMode = !vLocMode; vRender(); };
-$('vClose').onclick = () => { vUrls.forEach(u => URL.revokeObjectURL(u)); vUrls = []; $('vImg').removeAttribute('src'); $('vPipImg').removeAttribute('src'); vCur = null; $('viewer').classList.add('hidden'); };
+function viewerCloseNow() { vUrls.forEach(u => URL.revokeObjectURL(u)); vUrls = []; $('vImg').removeAttribute('src'); $('vPipImg').removeAttribute('src'); vCur = null; $('viewer').classList.add('hidden'); }
+$('vClose').onclick = () => popOverlay();
 
 $('selAll').onclick = () => { shown().forEach(p => selected.add(p.id)); updSel(); };
 $('selNone').onclick = () => { selected.clear(); updSel(); };
