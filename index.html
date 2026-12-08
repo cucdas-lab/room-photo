@@ -52,8 +52,21 @@
   .ph .only { position:absolute; bottom:22px; right:4px; background:#757575; color:#fff; font-size:10px; padding:1px 5px; border-radius:8px; }
   .ph .sent { position:absolute; top:4px; right:4px; background:var(--ok); color:#fff; font-size:10px; padding:1px 5px; border-radius:8px; }
   .muted { color:var(--sub); font-size:13px; line-height:1.5; }
-  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#222; color:#fff; padding:10px 16px; border-radius:20px; font-size:14px; z-index:20; max-width:90%; text-align:center; display:none; }
+  .toast { position:fixed; left:50%; bottom:110px; transform:translateX(-50%); background:#222; color:#fff; padding:10px 16px; border-radius:20px; font-size:14px; z-index:20; max-width:90%; text-align:center; display:none; }
   .hidden { display:none !important; }
+  .foldhead { display:flex; align-items:center; gap:8px; width:100%; border:0; background:none; padding:4px 0; font-size:15px; font-weight:700; color:var(--text); text-align:left; }
+  .foldhead .sum { flex:1; font-weight:400; color:var(--sub); font-size:14px; text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .foldhead .arw { color:var(--sub); transition:transform .15s; }
+  .foldhead.open .arw { transform:rotate(180deg); }
+  .shootbar { position:fixed; left:0; right:0; bottom:0; z-index:6; background:#fff; border-top:1px solid var(--line); box-shadow:0 -2px 8px rgba(0,0,0,.08);
+              padding:8px 12px calc(8px + env(safe-area-inset-bottom)); display:flex; gap:10px; align-items:center; }
+  .shootbar .cur { flex:1; min-width:0; text-align:left; padding:0; }
+  .shootbar .cur .room { font-size:22px; }
+  .shootbar .cur .room.multi { font-size:16px; }
+  .shootbar .cur .room.none { font-size:16px; color:var(--warn); }
+  .shootbar .cur .next { font-size:11px; }
+  .shootbar .shoot { width:auto; flex:none; min-height:56px; margin:0; padding:0 22px; font-size:18px; }
+  body.has-bar main { padding-bottom:110px; }
   .chk { display:flex; align-items:center; gap:8px; margin:10px 0 2px; font-size:15px; }
   .chk input { width:22px; height:22px; }
   .mgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px; max-height:260px; overflow:auto; }
@@ -62,7 +75,7 @@
   .cur .room.multi { font-size:26px; word-break:break-all; }
   table.t { width:100%; border-collapse:collapse; font-size:13px; }
   table.t td { border-bottom:1px solid var(--line); padding:6px 4px; }
-  .planbox { position:relative; height:360px; overflow:hidden; background:#fff; border:1px solid var(--line); border-radius:8px; touch-action:none; margin-top:8px; }
+  .planbox { position:relative; height:380px; overflow:hidden; background:#fff; border:1px solid var(--line); border-radius:8px; touch-action:none; margin-top:8px; }
   .planbox img { position:absolute; left:0; top:0; transform-origin:0 0; max-width:none; user-select:none; -webkit-user-drag:none; pointer-events:none; }
   .planbox .msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; color:var(--sub); font-size:14px; padding:20px; }
   .pin { position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%; background:#e53935; border:3px solid #fff; box-shadow:0 0 0 2px #e53935, 0 1px 4px rgba(0,0,0,.5); pointer-events:none; }
@@ -102,6 +115,8 @@
     </div>
 
     <div class="card" id="pickCard">
+      <button class="foldhead" data-fold="pickBody"><span>호실</span><span class="sum" id="pickSum"></span><span class="arw">▾</span></button>
+      <div id="pickBody" class="foldbody hidden">
       <div class="row">
         <div><label class="f">건물</label><select id="selB"></select></div>
         <div><label class="f">층</label><select id="selF"></select></div>
@@ -122,10 +137,15 @@
       <label class="f">호실 검색</label>
       <input type="search" id="q" placeholder="예: 305, L0305" inputmode="search" autocomplete="off">
       <div class="results" id="qres"></div>
+      <label class="f">날짜 (파일명에 들어감)</label>
+      <input type="date" id="dt">
+      </div>
     </div>
 
     <div class="card hidden" id="planCard">
-      <h2 id="planTitle">도면</h2>
+      <button class="foldhead" data-fold="planBody"><span id="planTitle">도면</span><span class="sum" id="planSum"></span><span class="arw">▾</span></button>
+      <div id="planBody" class="foldbody hidden">
+      <div class="muted" style="font-size:12px;margin-top:6px">한 손가락으로 누르면 핀 · 두 손가락으로 이동/확대</div>
       <div class="planbox" id="planBox"><img id="planImg" alt=""><div class="msg hidden" id="planMsg"></div></div>
       <div class="planbar">
         <button class="btn" id="pzIn">＋</button>
@@ -135,19 +155,9 @@
       </div>
       <div class="planbar"><button class="btn" id="pinSaveRoom">현재 핀을 이 호실 위치로 저장</button></div>
       <div class="pinfo" id="pinInfo"></div>
-    </div>
-
-    <div class="card">
-      <label class="f">날짜 (파일명에 들어감)</label>
-      <input type="date" id="dt">
-      <div class="cur">
-        <div class="room" id="curRoom">-</div>
-        <div class="next" id="nextName"></div>
       </div>
-      <button class="btn main shoot" id="shootBtn">📷 촬영</button>
-      <input type="file" id="cam" accept="image/*" capture="environment" class="hidden">
-      <div class="last hidden" id="lastBox"><img id="lastImg" alt=""><div id="lastName"></div></div>
     </div>
+    <div class="last hidden card" id="lastBox"><img id="lastImg" alt=""><div id="lastName"></div></div>
   </section>
 
   <!-- 목록 -->
@@ -181,9 +191,9 @@
       <h2>호실 목록 불러오기</h2>
       <div class="muted">
         엑셀 첫 줄 제목은 <b>건물</b>, <b>호실번호</b> (건물 열은 생략 가능).<br>
-        건물 열이 있으면: 호실번호에서 건물 코드를 뗀 나머지로 층을 읽습니다(예: K16 / K16305 → 3층).<br>
+        건물 열이 있으면: 호실번호에서 건물 코드를 뗀 나머지로 층을 읽습니다(예: K16 / K16305 → 3F).<br>
         건물 열이 없으면: 아래 '건물 코드'와 앞부분이 일치하는 것을 건물로 보고, 일치하는 코드가 없으면 앞 2자리를 건물로 봅니다.<br>
-        층 = 건물 코드 뒤 숫자에서 끝 2자리를 뺀 값 (305 → 3층, 1201 → 12층, B105·007 → B1층).<br>
+        층 = 건물 코드 뒤 숫자에서 끝 2자리를 뺀 값 (305 → 3F, 1201 → 12F, B105·007 → B1F).<br>
         "층" 열을 넣으면 그 값을 우선 사용합니다. 저장 형식은 "CSV UTF-8" 또는 "CSV(쉼표로 분리)" 모두 가능합니다.
       </div>
       <input type="file" id="csvIn" accept=".csv,.txt,text/csv,text/plain" class="hidden">
@@ -254,6 +264,14 @@
   </section>
 </main>
 
+<div class="shootbar" id="shootBar">
+  <div class="cur">
+    <div class="room" id="curRoom">-</div>
+    <div class="next" id="nextName"></div>
+  </div>
+  <button class="btn main shoot" id="shootBtn">📷 촬영</button>
+  <input type="file" id="cam" accept="image/*" capture="environment" class="hidden">
+</div>
 <div class="toast" id="toast"></div>
 <div class="viewer hidden" id="viewer">
   <div class="bar"><span id="vName"></span><span style="display:flex;gap:6px"><button id="vLoc" class="hidden">위치</button><button id="vClose">닫기</button></span></div>
@@ -261,7 +279,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.06';
+const APP_VER = 'v1.08';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
@@ -323,7 +341,7 @@ function floorKey(f) {
   const n = parseInt(f, 10); return isNaN(n) ? 9998 : n;
 }
 function cmpRoom(a, b) { return a.room.localeCompare(b.room, 'ko', { numeric: true }); }
-function floorLabel(f) { return f === '기타' ? '기타' : f + '층'; }
+function floorLabel(f) { return f === '기타' ? '기타' : f + 'F'; }   // 2F, B1F
 
 function parseCSV(text) {
   const rows = []; let row = [], cur = '', q = false;
@@ -387,7 +405,7 @@ const st = Object.assign({ b: '', f: '', r: '', multi: false, rs: [] }, LS.get('
 const MAXM = 4;
 // 현재 촬영 대상: 단일 = 'L0305', 합쳐진 호실 = 'L0305+L0306+L0307' (번호순)
 function curKey() {
-  if (!st.multi) return st.r;
+  if (!st.multi) return st.r || (st.b && st.f ? `${st.b}_${floorLabel(st.f)}` : '');   // 호실 미지정: 동_층 (예: L8_2F)
   return [...st.rs].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })).join('+');
 }
 function saveSt() { LS.set('state', st); }
@@ -408,7 +426,7 @@ function renderPick() {
   if (!has) { $('curRoom').textContent = '-'; $('nextName').textContent = ''; return; }
   st.b = fillSel($('selB'), bldgs(), st.b);
   st.f = fillSel($('selF'), floorsOf(st.b), st.f, floorLabel);
-  st.r = fillSel($('selR'), roomsOf(st.b, st.f).map(r => r.room), st.r);
+  st.r = fillSel($('selR'), ['', ...roomsOf(st.b, st.f).map(r => r.room)], st.r, v => v || '— 호실 미지정 —');
   const fr = roomsOf(st.b, st.f).map(r => r.room);
   st.rs = st.rs.filter(r => fr.includes(r));
   $('multiChk').checked = st.multi;
@@ -418,12 +436,15 @@ function renderPick() {
   saveSt(); renderCur();
 }
 function renderCur() {
-  const k = curKey();
-  $('curRoom').textContent = k || (st.multi ? '호실을 선택하세요' : '-');
+  const k = curKey(), none = !st.multi && !st.r && !!k;
+  $('curRoom').textContent = none ? `호실 미지정 (${st.b} ${floorLabel(st.f)})` : (k || (st.multi ? '호실을 선택하세요' : '-'));
   $('curRoom').classList.toggle('multi', st.multi);
-  $('nextName').textContent = k ? '다음 파일명: ' + makeName(k, dateStr(), peekSeq(k, dateStr())) : '';
+  $('curRoom').classList.toggle('none', none || (st.multi && !k));
+  $('nextName').textContent = k ? makeName(k, dateStr(), peekSeq(k, dateStr())) : '';
   const list = roomsOf(st.b, st.f), i = list.findIndex(r => r.room === st.r);
-  $('prevR').disabled = i <= 0; $('nextR').disabled = i < 0 || i >= list.length - 1;
+  $('prevR').disabled = i <= 0; $('nextR').disabled = !list.length || i >= list.length - 1;
+  const d = $('dt').value || todayISO();
+  $('pickSum').textContent = st.b ? `${st.b} · ${floorLabel(st.f)} · ${st.multi ? (k || '선택 없음') : (st.r || '미지정')} · ${d.slice(2).replace(/-/g, '.')}` : '';
   planSync();
 }
 $('selB').onchange = e => { st.b = e.target.value; st.f = ''; st.r = ''; st.rs = []; renderPick(); };
@@ -529,10 +550,12 @@ function zoomAt(f, cx, cy) {
   const k = ns / view.s;
   view.tx = cx - (cx - view.tx) * k; view.ty = cy - (cy - view.ty) * k; view.s = ns; applyView();
 }
+let pendingFocus = null;
 function focusAt(x, y) {
   if (!plan) return;
   const { w, h } = boxSize();
-  if (!w) { needFit = true; return; }
+  if (!w) { needFit = true; pendingFocus = { x, y }; return; }
+  pendingFocus = null;
   view.s = Math.max(view.s, view.fit * 3);
   view.tx = w / 2 - x * plan.w * view.s; view.ty = h / 2 - y * plan.h * view.s; applyView();
 }
@@ -555,6 +578,7 @@ function drawMarks() {
       box.appendChild(pinEl);
     }
   }
+  $('planSum').textContent = !plan ? '도면 없음' : (st.pin ? '핀 지정됨' : '핀 미지정');
   const info = $('pinInfo');
   if (!plan) info.innerHTML = '위치: <b class="no">도면 없음</b> (사진만 저장)';
   else if (st.pin) info.innerHTML = '위치: <b class="ok">지정됨</b> — 촬영하면 이 층 도면에 핀을 표시해 함께 저장합니다.';
@@ -562,64 +586,70 @@ function drawMarks() {
   $('pinSaveRoom').disabled = !(plan && st.pin && !st.multi && st.r);
   $('pinSaveRoom').textContent = st.r && !st.multi ? `현재 핀을 ${st.r} 위치로 저장` : '현재 핀을 호실 위치로 저장';
 }
-// 터치: 한 손가락 = 이동, 두 손가락 = 확대/축소, 짧게 누름 = 핀 지정
+// 터치: 한 손가락 = 핀 지정만, 두 손가락 = 이동·확대/축소 (실수로 도면이 움직이지 않도록)
+// PC 마우스: 끌기 = 이동, 휠 = 확대/축소
 (() => {
   const box = $('planBox'), pts = new Map();
   let start = null, moved = false, pinch = null;
+  const rect = () => box.getBoundingClientRect();
   box.addEventListener('pointerdown', e => {
     if (!plan) return;
-    box.setPointerCapture(e.pointerId);
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pts.size === 1) { start = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, t: Date.now() }; moved = false; }
+    try { box.setPointerCapture(e.pointerId); } catch (err) {}
+    if (pts.size === 1) { start = { x: e.clientX, y: e.clientY, t: Date.now(), tx: view.tx, ty: view.ty, mouse: e.pointerType === 'mouse' }; moved = false; pinch = null; }
     if (pts.size === 2) {
-      const [a, b] = [...pts.values()];
-      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: view.s }; moved = true;
+      const [a, b] = [...pts.values()], r = rect();
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: view.s, tx: view.tx, ty: view.ty,
+                mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top };
+      moved = true;
     }
   });
   box.addEventListener('pointermove', e => {
     if (!pts.has(e.pointerId)) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const r = box.getBoundingClientRect();
-    if (pts.size === 2 && pinch) {
-      const [a, b] = [...pts.values()];
-      const d = Math.hypot(a.x - b.x, a.y - b.y);
-      zoomAt(pinch.s * d / pinch.d / view.s, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
-    } else if (pts.size === 1 && start) {
+    if (pinch && pts.size >= 2) {
+      const [a, b] = [...pts.values()], r = rect();
+      const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      const ns = Math.min(Math.max(pinch.s * d / pinch.d, view.fit * 0.8), view.fit * 25);
+      const px = (pinch.mx - pinch.tx) / pinch.s, py = (pinch.my - pinch.ty) / pinch.s;
+      const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+      view.s = ns; view.tx = mx - px * ns; view.ty = my - py * ns; applyView();
+    } else if (start && pts.size === 1) {
       const dx = e.clientX - start.x, dy = e.clientY - start.y;
-      if (Math.hypot(dx, dy) > 8) moved = true;
-      if (moved) { view.tx = start.tx + dx; view.ty = start.ty + dy; applyView(); }
+      if (Math.hypot(dx, dy) > 10) moved = true;
+      if (moved && start.mouse) { view.tx = start.tx + dx; view.ty = start.ty + dy; applyView(); }
     }
   });
-  const up = e => {
+  const end = (e, cancel) => {
     if (!pts.has(e.pointerId)) return;
     pts.delete(e.pointerId);
-    if (pts.size === 1) { const [a] = [...pts.values()]; start = { x: a.x, y: a.y, tx: view.tx, ty: view.ty, t: Date.now() }; pinch = null; return; }
+    if (cancel) moved = true;
     if (pts.size === 0) {
-      if (!moved && start && Date.now() - start.t < 600) {
-        const r = box.getBoundingClientRect();
-        tapAt(e.clientX - r.left, e.clientY - r.top);
-      }
+      if (!moved && start && Date.now() - start.t < 600) { const r = rect(); tapAt(e.clientX - r.left, e.clientY - r.top); }
       start = null; pinch = null;
     }
   };
-  box.addEventListener('pointerup', up);
-  box.addEventListener('pointercancel', e => { pts.delete(e.pointerId); start = null; pinch = null; });
-  box.addEventListener('wheel', e => { if (!plan) return; e.preventDefault(); const r = box.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  box.addEventListener('pointerup', e => end(e, false));
+  box.addEventListener('pointercancel', e => end(e, true));
+  box.addEventListener('wheel', e => { if (!plan) return; e.preventDefault(); const r = rect(); zoomAt(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
 })();
 function tapAt(sx, sy) {
   const x = (sx - view.tx) / (plan.w * view.s), y = (sy - view.ty) / (plan.h * view.s);
   if (x < 0 || y < 0 || x > 1 || y > 1) return;
   st.pin = { x, y };
-  // 누른 곳 근처(화면 45px 이내)에 등록된 호실이 있으면 그 호실을 선택
-  let best = null, bd = 45;
+  // 누른 곳에서 가장 가까운 실번호 위치(도면 긴 변의 4% 이내)를 그 호실로 판단
+  const L = Math.max(plan.w, plan.h);
+  let best = null, bd = 0.04;
   for (const r of roomsOf(st.b, st.f)) {
     const rp = plan.rooms && plan.rooms[r.room]; if (!rp) continue;
-    const [px, py] = toScreen(rp.x, rp.y), d = Math.hypot(px - sx, py - sy);
+    const d = Math.hypot((rp.x - x) * plan.w, (rp.y - y) * plan.h) / L;
     if (d < bd) { bd = d; best = r.room; }
   }
-  if (best && !st.multi && best !== st.r) {
-    st.r = best; lastFocus = best; $('selR').value = best; toast(best + ' 선택');
-  } else if (best && st.multi && !st.rs.includes(best)) {
+  if (!st.multi) {
+    const nr = best || '';
+    if (nr !== st.r) toast(nr ? nr + ' 선택' : '호실 미지정 위치');
+    st.r = nr; lastFocus = nr; $('selR').value = nr;
+  } else if (best && !st.rs.includes(best)) {
     if (st.rs.length < MAXM) { st.rs.push(best); toast(best + ' 추가'); renderPick(); return; }
   }
   saveSt(); renderCur();
@@ -661,10 +691,11 @@ const locName = n => n.replace(/\.jpg$/i, '') + '_도면.jpg';
 /* ---------- 날짜·파일명 ---------- */
 function todayISO() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
 $('dt').value = todayISO();
-$('dt').onchange = renderCur;
+$('dt').onchange = renderCur;   // 날짜는 '호실' 접힌 영역 안에 있음
 function dateStr() { return ($('dt').value || todayISO()).replace(/-/g, ''); }
 function safe(s) { return s.replace(/[\\/:*?"<>|\s]/g, '_'); }
-function makeName(room, ymd, seq) { return `${safe(room)}_${ymd}_${String(seq).padStart(2, '0')}.jpg`; }
+// 파일명 날짜는 YYMMDD (예: 261208)
+function makeName(room, ymd, seq) { return `${safe(room)}_${ymd.slice(2)}_${String(seq).padStart(2, '0')}.jpg`; }
 // 순번: 같은 호실·같은 날짜 안에서 증가. 삭제해도 번호를 재사용하지 않음.
 function peekSeq(room, ymd) { return (LS.get('seq', {})[room + '_' + ymd] || 0) + 1; }
 function takeSeq(room, ymd) { const s = LS.get('seq', {}); const k = room + '_' + ymd; s[k] = (s[k] || 0) + 1; LS.set('seq', s); return s[k]; }
@@ -1152,10 +1183,24 @@ $('drUpTest').onclick = async () => {
   drLog('두레이 드라이브에서 파일을 확인한 뒤 지워 주세요.');
 };
 
+/* ---------- 접기/펼치기 ---------- */
+document.addEventListener('click', e => {
+  const h = e.target.closest('.foldhead'); if (!h) return;
+  const body = $(h.dataset.fold), open = body.classList.toggle('hidden') === false;
+  h.classList.toggle('open', open);
+  if (open && h.dataset.fold === 'planBody') {
+    fitView();
+    if (pendingFocus) focusAt(pendingFocus.x, pendingFocus.y);
+    drawMarks();
+  }
+});
+
 /* ---------- 탭 ---------- */
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
   ['shoot', 'list', 'setup'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+  $('shootBar').classList.toggle('hidden', b.dataset.tab !== 'shoot');
+  document.body.classList.toggle('has-bar', b.dataset.tab === 'shoot');
   if (b.dataset.tab === 'list') renderList();
   if (b.dataset.tab === 'setup') { renderSetup(); renderPlanList(); drRender(); }
   if (b.dataset.tab === 'shoot') { renderCur(); if (needFit) fitView(); }
@@ -1165,6 +1210,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
 (async () => {
   await openDB();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  document.body.classList.add('has-bar');
   renderPick(); await fillThumbs(); updateCount();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 })();
