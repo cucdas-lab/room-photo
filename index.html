@@ -220,6 +220,11 @@
   <!-- 설정 -->
   <section id="tab-setup" class="hidden">
     <div class="card">
+      <h2>사용 안내</h2>
+      <div class="muted">촬영부터 내보내기·정리까지 사용 방법을 봅니다.</div>
+      <a class="btn" href="manual.html" target="_blank" rel="noopener" style="width:100%;margin-top:10px;text-decoration:none">사용 안내 열기</a>
+    </div>
+    <div class="card">
       <h2>호실 목록 불러오기</h2>
       <div class="muted">
         엑셀 첫 줄 제목은 <b>건물</b>, <b>호실번호</b> (건물 열은 생략 가능).<br>
@@ -321,7 +326,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.14';
+const APP_VER = 'v1.15';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
