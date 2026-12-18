@@ -111,7 +111,8 @@
   /* 도면 층 이동 (v1.20) */
   .flnav { display:flex; gap:6px; align-items:center; margin-top:6px; }
   .flnav .btn { flex:none; min-height:36px; padding:4px 10px; font-size:14px; }
-  .flnav .muted { flex:1; text-align:center; font-size:12px; }
+  .flnav select { flex:1; min-width:0; font-size:16px; font-weight:700; padding:6px; text-align:center; color:var(--main); border-color:var(--main); }
+  .flhint { font-size:11px; text-align:center; margin-top:2px; }
   .planbar .btn { flex:1; min-height:40px; padding:6px; font-size:14px; }
   .pinfo { font-size:13px; color:var(--sub); margin-top:6px; }
   .pinfo b.ok { color:var(--ok); } .pinfo b.no { color:var(--warn); }
@@ -232,7 +233,8 @@
     <div class="card hidden" id="planCard">
       <button class="foldhead" data-fold="planBody"><span id="planTitle">도면</span><span class="sum" id="planSum"></span><span class="arw">▾</span></button>
       <div id="planBody" class="foldbody hidden">
-      <div class="flnav"><button class="btn" id="flDown">◀</button><span class="muted">한 손가락: 핀 · 두 손가락: 이동/확대</span><button class="btn" id="flUp">▶</button></div>
+      <div class="flnav"><button class="btn" id="flDown">◀</button><select id="flSel" aria-label="도면 건물·층 선택"></select><button class="btn" id="flUp">▶</button></div>
+      <div class="muted flhint">한 손가락: 핀 · 두 손가락: 이동/확대</div>
       <div class="planbox" id="planBox"><img id="planImg" alt=""><div class="msg hidden" id="planMsg"></div></div>
       <div class="planbar">
         <label class="chk" style="flex:1;margin:0"><input type="checkbox" id="noRoomChk">호실 미지정</label>
@@ -389,7 +391,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.21';
+const APP_VER = 'v1.22';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
@@ -422,6 +424,7 @@ function dbPut(o) { return new Promise((res, rej) => { const r = tx('readwrite')
 function preq(mode, fn) { return new Promise((res, rej) => { const r = fn(db.transaction('plans', mode).objectStore('plans')); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 const pGet = k => preq('readonly', s => s.get(k));
 const pAll = () => preq('readonly', s => s.getAll());
+const pKeys = () => preq('readonly', s => s.getAllKeys());
 const pPut = o => preq('readwrite', s => s.put(o));
 const pDel = k => preq('readwrite', s => s.delete(k));
 function dbDel(id) { return new Promise((res, rej) => { const r = tx('readwrite').delete(id); r.onsuccess = () => res(); r.onerror = () => rej(r.error); }); }
@@ -611,6 +614,7 @@ const view = { s: 1, tx: 0, ty: 0, fit: 1 };
 let pinEl = null, markEls = [];
 let showAll = false;   // 도면 확인: 이 층 호실 위치를 모두 번호로 표시, 누르면 핀만 이동
 
+let planKeys = new Set();
 async function planSync(force) {
   if (!db) return;
   const key = st.b && st.f ? planKeyOf(st.b, st.f) : null;
@@ -618,6 +622,7 @@ async function planSync(force) {
   if (!key) return;
   if (force || key !== planKeyLoaded) {
     planKeyLoaded = key;
+    planKeys = new Set(await pKeys());
     const p = await pGet(key);
     if (planKeyLoaded !== key) return;
     plan = p || null;
@@ -822,19 +827,30 @@ $('noRoomChk').onchange = e => {
 };
 $('pzFit').onclick = fitView;
 $('pinClear').onclick = () => { st.pin = null; saveSt(); drawMarks(); };
-// 도면 좌우 층 이동: 같은 건물의 아래층(◀) / 위층(▶). 호실은 비움(호실 미지정 상태)
+// 도면 층 이동 (v1.22): 모든 건물·층을 한 줄로 이어 ◀ 아래층 / 위층 ▶. 맨 위층 다음은 다음 건물의 가장 아래층.
+// 가운데 선택 칸으로 다른 건물·층으로 바로 이동. 호실은 비움(호실 미지정 상태)
+function allFloors() { return bldgs().flatMap(b => floorsOf(b).map(f => ({ b, f }))); }
 function renderFloorNav() {
-  const fl = floorsOf(st.b), i = fl.indexOf(st.f);
-  $('flDown').textContent = i > 0 ? `◀ ${floorLabel(fl[i - 1])}` : '◀';
-  $('flUp').textContent = i >= 0 && i < fl.length - 1 ? `${floorLabel(fl[i + 1])} ▶` : '▶';
-  $('flDown').disabled = i <= 0; $('flUp').disabled = i < 0 || i >= fl.length - 1;
+  const all = allFloors(), i = all.findIndex(x => x.b === st.b && x.f === st.f);
+  const lab = x => (x.b === st.b ? '' : x.b + ' ') + floorLabel(x.f);
+  const pv = all[i - 1], nx = all[i + 1];
+  $('flDown').textContent = i > 0 ? `◀ ${lab(pv)}` : '◀';
+  $('flUp').textContent = i >= 0 && nx ? `${lab(nx)} ▶` : '▶';
+  $('flDown').disabled = i <= 0; $('flUp').disabled = i < 0 || !nx;
+  $('flSel').innerHTML = bldgs().map(b => `<optgroup label="${b}">` +
+    floorsOf(b).map(f => `<option value="${b}|${f}">${b} ${floorLabel(f)}${planKeys.has(planKeyOf(b, f)) ? '' : ' (도면 없음)'}</option>`).join('') + '</optgroup>').join('');
+  $('flSel').value = st.b + '|' + st.f;
+}
+function goFloor(b, f) {
+  if (b === st.b && f === st.f) return;
+  st.b = b; st.f = f; st.r = ''; st.rs = []; renderPick();
+  toast(`${b} ${floorLabel(f)}`, 1200);
 }
 function stepFloor(d) {
-  const fl = floorsOf(st.b), i = fl.indexOf(st.f), f = fl[i + d];
-  if (i < 0 || !f) return;
-  st.f = f; st.r = ''; st.rs = []; renderPick();
-  toast(`${st.b} ${floorLabel(f)}`, 1200);
+  const all = allFloors(), i = all.findIndex(x => x.b === st.b && x.f === st.f), x = all[i + d];
+  if (i >= 0 && x) goFloor(x.b, x.f);
 }
+$('flSel').onchange = e => { const [b, f] = e.target.value.split('|'); goFloor(b, f); };
 $('flDown').onclick = () => stepFloor(-1);
 $('flUp').onclick = () => stepFloor(1);
 $('allChk').onchange = e => { showAll = e.target.checked; drawMarks(); setTimeout(sizePlan, 0); };
@@ -1400,7 +1416,7 @@ function pageKeyMap() {   // 도면 글자 → 호실들 (예: '0138' → [L0138
 async function pageVote(pg, km) {
   const tc = await pg.getTextContent(), cnt = new Map(), seen = new Set();
   for (const it of tc.items) {
-    for (const t of (it.str || '').toUpperCase().match(/[A-Z0-9]+/g) || []) {
+    for (const t of new Set(textTokens(normSym(it.str || '')).map(x => x.t))) {
       const rs = km.get(t); if (!rs || seen.has(t)) continue;
       seen.add(t);
       for (const r of rs) { const k = r.bldg + '|' + r.floor; cnt.set(k, (cnt.get(k) || 0) + 1 / rs.length); }
@@ -1488,18 +1504,29 @@ function roomKeys(list) {
   }
   return m;
 }
+// 실번호 글자 조각: '1121-A호' → ['1121-A', '1121', 'A']. -, /, ~ 가 든 호실(L1121-A, L4226A/B, L6318~20)을 먼저 통째로 맞춤
+const normSym = s => s.toUpperCase().replace(/[－–—‐]/g, '-').replace(/[～〜]/g, '~').replace(/／/g, '/');
+function textTokens(s) {
+  const out = [], re = /[A-Z0-9]+(?:\s*[-\/~]\s*[A-Z0-9]+)*/g;
+  let m;
+  while ((m = re.exec(s))) {
+    if (/[-\/~]/.test(m[0])) out.push({ t: m[0].replace(/\s+/g, ''), index: m.index, len: m[0].length });
+    const r2 = /[A-Z0-9]+/g; let p;
+    while ((p = r2.exec(m[0]))) out.push({ t: p[0], index: m.index + p.index, len: p[0].length });
+  }
+  return out;
+}
 async function findRooms(page, vp, list) {
   const keys = roomKeys(list), found = {};
   const tc = await page.getTextContent();
   for (const it of tc.items) {
     if (!it.str) continue;
-    const s = it.str.toUpperCase(), re = /[A-Z0-9]+/g;
-    let m;
-    while ((m = re.exec(s))) {
-      const R = keys.get(m[0]); if (!R || found[R]) continue;
+    const s = normSym(it.str);
+    for (const m of textTokens(s)) {
+      const R = keys.get(m.t); if (!R || found[R]) continue;
       const t = pdfjs.Util.transform(vp.transform, it.transform);
       const fw = Math.hypot(t[0], t[1]) || 1, ux = t[0] / fw, uy = t[1] / fw;
-      const along = it.width * vp.scale * (m.index + m[0].length / 2) / s.length;
+      const along = it.width * vp.scale * (m.index + m.len / 2) / s.length;
       const x = t[4] + ux * along + t[2] * 0.5, y = t[5] + uy * along + t[3] * 0.5;
       found[R] = { x: x / vp.width, y: y / vp.height };
     }
