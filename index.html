@@ -110,6 +110,10 @@
   .planbox img { position:absolute; left:0; top:0; transform-origin:0 0; max-width:none; user-select:none; -webkit-user-drag:none; pointer-events:none; }
   .planbox .msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; color:var(--sub); font-size:14px; padding:20px; }
   .pin { position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%; background:#e53935; border:3px solid #fff; box-shadow:0 0 0 2px #e53935, 0 1px 4px rgba(0,0,0,.5); pointer-events:none; }
+  .rlab { position:absolute; transform:translate(-50%,-50%); font-size:11px; line-height:1; padding:2px 3px; border-radius:4px; background:rgba(30,136,229,.88); color:#fff; pointer-events:none; white-space:nowrap; }
+  .rlab.m { background:rgba(46,125,50,.92); } .rlab.on { background:#e53935; z-index:1; }
+  .pmiss { font-size:13px; margin-top:6px; } .pmiss button { border:1px solid #f0c4c4; background:#fff; color:var(--warn); border-radius:6px; padding:3px 7px; margin:3px 3px 0 0; font-size:13px; }
+  .pmiss button.on { background:var(--warn); color:#fff; }
   .rmark { position:absolute; width:30px; height:30px; margin:-15px 0 0 -15px; border:3px solid #1e88e5; border-radius:50%; pointer-events:none; }
   .planbar { display:flex; gap:6px; margin-top:6px; }
   .planbar .btn { flex:1; min-height:40px; padding:6px; font-size:14px; }
@@ -190,6 +194,8 @@
         <button class="btn" id="pinClear" style="flex:none;width:88px">핀 지우기</button>
       </div>
       <div class="planbar hidden" id="pinSaveRow"><button class="btn" id="pinSaveRoom">현재 핀을 이 호실 위치로 등록</button></div>
+      <label class="chk" style="margin:8px 0 0"><input type="checkbox" id="allChk">도면 확인 (등록된 호실 번호 모두 표시)<span class="muted" id="allSum" style="margin-left:6px"></span></label>
+      <div class="pmiss hidden" id="planMiss"></div>
       </div>
     </div>
   </section>
@@ -328,7 +334,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.18';
+const APP_VER = 'v1.19';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
@@ -548,6 +554,7 @@ const planKeyOf = (b, f) => b + '|' + f;
 let plan = null, planUrl = null, planBmp = null, planKeyLoaded = null, lastFocus = null, needFit = false;
 const view = { s: 1, tx: 0, ty: 0, fit: 1 };
 let pinEl = null, markEls = [];
+let showAll = false;   // 도면 확인: 이 층 호실 위치를 모두 번호로 표시, 누르면 핀만 이동
 
 async function planSync(force) {
   if (!db) return;
@@ -628,8 +635,19 @@ function drawMarks() {
   const box = $('planBox');
   markEls.forEach(e => e.remove()); markEls = [];
   if (pinEl) { pinEl.remove(); pinEl = null; }
+  if (plan && showAll) {
+    for (const r of roomsOf(st.b, st.f)) {
+      const rp = plan.rooms && plan.rooms[r.room]; if (!rp) continue;
+      const [sx, sy] = toScreen(rp.x, rp.y);
+      const m = document.createElement('div');
+      m.className = 'rlab' + (rp.m ? ' m' : '') + ((st.multi ? st.rs.includes(r.room) : st.r === r.room) ? ' on' : '');
+      m.textContent = r.room.replace(/^[A-Z]+/, ''); m.style.left = sx + 'px'; m.style.top = sy + 'px';
+      box.appendChild(m); markEls.push(m);
+    }
+  }
+  renderMiss();
   if (plan) {
-    const targets = st.multi ? st.rs : (st.r ? [st.r] : []);
+    const targets = showAll ? [] : st.multi ? st.rs : (st.r ? [st.r] : []);
     for (const r of targets) {
       const rp = plan.rooms && plan.rooms[r]; if (!rp) continue;
       const [sx, sy] = toScreen(rp.x, rp.y);
@@ -646,12 +664,24 @@ function drawMarks() {
   $('noRoomChk').checked = !st.multi && !!st.noRoom;
   $('noRoomChk').disabled = st.multi;
   // 도면에서 위치를 찾지 못한 호실을 골랐을 때만 '호실 위치 등록' 버튼 표시
-  const needReg = plan && !st.multi && st.r && !(plan.rooms && plan.rooms[st.r]);
+  const has = !!(plan && plan.rooms && plan.rooms[st.r]);
+  const needReg = plan && !st.multi && st.r && (!has || showAll);   // 도면 확인 중에는 위치 고치기용으로 항상 표시
   const regWas = $('pinSaveRow').classList.contains('hidden');
   $('pinSaveRow').classList.toggle('hidden', !needReg);
   if (regWas === !!needReg) setTimeout(sizePlan, 0);
   $('pinSaveRoom').disabled = !st.pin;
-  $('pinSaveRoom').textContent = st.pin ? `현재 핀을 ${st.r} 위치로 등록 (도면에 위치 없음)` : `${st.r}: 도면에 위치 없음 — 핀을 찍은 뒤 등록`;
+  $('pinSaveRoom').textContent = has ? `현재 핀을 ${st.r} 위치로 등록 (위치 고치기)`
+    : st.pin ? `현재 핀을 ${st.r} 위치로 등록 (도면에 위치 없음)` : `${st.r}: 도면에 위치 없음 — 핀을 찍은 뒤 등록`;
+}
+// 도면 확인: 위치 개수와 위치 없는 호실 목록 (누르면 그 호실 선택 → 핀 찍고 등록)
+function renderMiss() {
+  $('allChk').checked = showAll;
+  const list = roomsOf(st.b, st.f).map(r => r.room), miss = plan ? list.filter(r => !(plan.rooms && plan.rooms[r])) : [];
+  $('allSum').textContent = plan ? `위치 ${list.length - miss.length}/${list.length}` : '';
+  $('planMiss').classList.toggle('hidden', !showAll || !plan);
+  $('planMiss').innerHTML = !miss.length ? '<span class="muted">모든 호실 위치가 등록되어 있습니다. 파란 번호 = 자동 인식, 초록 번호 = 직접 등록.</span>'
+    : `<b style="color:var(--warn)">위치 없음 ${miss.length}개</b> <span class="muted">(눌러서 선택 → 도면에 핀 → 등록)</span><br>` +
+      miss.map(r => `<button data-miss="${r}" class="${!st.multi && st.r === r ? 'on' : ''}">${r}</button>`).join('');
 }
 // 터치: 한 손가락 = 핀 지정만, 두 손가락 = 이동·확대/축소 (실수로 도면이 움직이지 않도록)
 // PC 마우스: 끌기 = 이동, 휠 = 확대/축소
@@ -715,6 +745,7 @@ function tapAt(sx, sy) {
   const x = (sx - view.tx) / (plan.w * view.s), y = (sy - view.ty) / (plan.h * view.s);
   if (x < 0 || y < 0 || x > 1 || y > 1) return;
   st.pin = { x, y };
+  if (showAll && !st.multi) { saveSt(); drawMarks(); return; }   // 도면 확인 중: 선택 호실은 그대로, 핀만 이동
   const best = nearRoom(x, y);
   if (!st.multi && st.noRoom) { st.r = ''; saveSt(); renderCur(); return; }   // '호실 미지정' 체크 중: 핀만 이동
   if (!st.multi) {
@@ -735,6 +766,11 @@ $('noRoomChk').onchange = e => {
 };
 $('pzFit').onclick = fitView;
 $('pinClear').onclick = () => { st.pin = null; saveSt(); drawMarks(); };
+$('allChk').onchange = e => { showAll = e.target.checked; drawMarks(); setTimeout(sizePlan, 0); };
+$('planMiss').onclick = e => {
+  const b = e.target.closest('[data-miss]'); if (!b) return;
+  st.multi = false; st.rs = []; st.noRoom = false; st.r = b.dataset.miss; renderPick();
+};
 $('pinSaveRoom').onclick = async () => {
   if (!plan || !st.pin || !st.r) return;
   plan.rooms = plan.rooms || {};
@@ -1433,10 +1469,23 @@ async function renderPlanList() {
   $('planList').innerHTML = ps.length ? `<table class="t">${ps.map(p => {
     const n = roomsOf(p.bldg, p.floor).length, k = Object.keys(p.rooms || {}).length;
     return `<tr><td><b>${p.bldg} ${floorLabel(p.floor)}</b></td><td>${p.file} ${p.page}쪽<br>${p.at}</td><td>위치 ${k}/${n}</td>
-      <td><button class="btn danger" style="min-height:32px;padding:4px 8px;font-size:12px" data-pdel="${p.key}">삭제</button></td></tr>`;
+      <td><button class="btn" style="min-height:32px;padding:4px 8px;font-size:12px;margin-bottom:4px" data-pchk="${p.key}">확인</button>
+        <button class="btn danger" style="min-height:32px;padding:4px 8px;font-size:12px" data-pdel="${p.key}">삭제</button></td></tr>`;
   }).join('')}</table>` : '등록된 도면 없음';
 }
 $('planList').onclick = async e => {
+  const c = e.target.closest('[data-pchk]');
+  if (c) {   // 도면 확인: 촬영 탭 도면을 그 층으로 열고 호실 번호를 모두 표시
+    const p = await pGet(c.dataset.pchk); if (!p) return;
+    Object.assign(st, { b: p.bldg, f: p.floor, r: '', multi: false, rs: [], noRoom: false, pin: null });
+    showAll = true; lastFocus = '';
+    document.querySelector('nav button[data-tab="shoot"]').click();
+    renderPick(); await planSync(true);
+    const h = document.querySelector('[data-fold="planBody"]');
+    if ($('planBody').classList.contains('hidden')) h.click(); else { sizePlan(); fitView(); }
+    window.scrollTo(0, $('planCard').offsetTop - 8);
+    return;
+  }
   const b = e.target.closest('[data-pdel]'); if (!b) return;
   if (!confirm('이 층의 도면과 호실 위치를 삭제합니다. 이미 찍은 사진의 위치 도면은 유지됩니다.')) return;
   await pDel(b.dataset.pdel); renderPlanList(); planSync(true);
