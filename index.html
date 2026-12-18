@@ -28,10 +28,6 @@
   .btn.main { background:var(--main); border-color:var(--main); color:#fff; font-weight:700; }
   .btn.danger { color:var(--warn); border-color:#f0c4c4; }
   .btn:disabled { opacity:.4; }
-  .cur { text-align:center; padding:6px 0 2px; }
-  .cur .room { font-size:40px; font-weight:800; letter-spacing:1px; color:var(--main); }
-  .cur .next { font-size:13px; color:var(--sub); margin-top:2px; word-break:break-all; }
-  .shoot { width:100%; font-size:20px; min-height:64px; margin-top:10px; }
   .results { max-height:240px; overflow:auto; margin-top:6px; }
   .results button { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); background:#fff; padding:10px 6px; font-size:16px; }
   .results button span { color:var(--sub); font-size:13px; margin-left:6px; }
@@ -64,8 +60,6 @@
   .shootbar .lastrow { display:flex; gap:8px; align-items:center; padding-bottom:6px; margin-bottom:6px; border-bottom:1px solid var(--line); }
   .shootbar .lastrow img { width:32px; height:32px; object-fit:cover; border-radius:4px; border:1px solid var(--line); }
   .shootbar .lastrow div { font-size:12px; color:var(--sub); word-break:break-all; }
-  .shootbar .side { flex:none; min-height:56px; width:52px; padding:2px; font-size:18px; flex-direction:column; line-height:1.1; }
-  .shootbar .side small { font-size:10px; color:var(--sub); }
   .camview { position:fixed; inset:0; z-index:40; background:#000; color:#fff; }
   .camview video { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
   .camflash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; transition:opacity .15s; }
@@ -81,7 +75,6 @@
   .campres button { display:block; width:100%; text-align:left; background:none; color:#fff; border:0; border-bottom:1px solid rgba(255,255,255,.15); padding:12px 6px; font-size:20px; }
   .campres button span { font-size:13px; opacity:.7; margin-left:8px; }
   .camnone { background:rgba(255,255,255,.15); color:#fff; border:0; border-radius:8px; padding:12px; font-size:15px; }
-  .camctl { display:flex; align-items:center; justify-content:space-around; }
   .cambtn { background:rgba(255,255,255,.18); color:#fff; border:0; border-radius:10px; width:84px; height:56px; font-size:18px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
   .cambtn small { font-size:11px; } .cambtn:disabled { opacity:.35; }
   .shutter { width:76px; height:76px; border-radius:50%; background:#fff; border:5px solid rgba(255,255,255,.5); box-shadow:0 0 0 3px #fff inset; }
@@ -89,21 +82,12 @@
   .camlast { display:flex; gap:8px; align-items:center; margin-top:8px; font-size:12px; min-height:32px; }
   .camlast img { width:32px; height:32px; object-fit:cover; border-radius:4px; }
   .camlast img:not([src]) { display:none; }
-  .shootbar .cur { flex:1; min-width:0; text-align:left; padding:0; }
-  .shootbar .cur .room { font-size:22px; }
-  .shootbar .cur .room.multi { font-size:16px; }
-  .shootbar .cur .room.none { font-size:16px; color:var(--warn); }
-  .shootbar .cur .next { font-size:11px; }
-  .shootbar .shoot { width:84px; flex:none; min-height:56px; margin:0; padding:2px; font-size:20px; flex-direction:column; line-height:1.1; }
-  .shootbar .shoot small { font-size:12px; font-weight:700; }
-  .shootbar .cur .room, .shootbar .cur .next { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   body.has-bar main { padding-bottom:140px; }
   .chk { display:flex; align-items:center; gap:8px; margin:10px 0 2px; font-size:15px; }
   .chk input { width:22px; height:22px; }
   .mgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px; max-height:260px; overflow:auto; }
   .mgrid button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:10px 4px; font-size:15px; }
   .mgrid button.on { background:var(--main); border-color:var(--main); color:#fff; font-weight:700; }
-  .cur .room.multi { font-size:26px; word-break:break-all; }
   table.t { width:100%; border-collapse:collapse; font-size:13px; }
   table.t td { border-bottom:1px solid var(--line); padding:6px 4px; }
   .planbox { position:relative; height:190px; min-height:190px; overflow:hidden; background:#fff; border:1px solid var(--line); border-radius:8px; touch-action:none; margin-top:8px; }
@@ -116,6 +100,18 @@
   .pmiss button.on { background:var(--warn); color:#fff; }
   .rmark { position:absolute; width:30px; height:30px; margin:-15px 0 0 -15px; border:3px solid #1e88e5; border-radius:50%; pointer-events:none; }
   .planbar { display:flex; gap:6px; margin-top:6px; }
+  /* 호실 칸 (v1.20): 건물·층·호실 한 줄, 높이 축소 */
+  .pick .row { margin-top:8px; gap:6px; align-items:center; }
+  .pick select, .pick input[type=search], .pick input[type=date] { font-size:15px; padding:7px 6px; }
+  .pick .sr { flex:1.6; }
+  .pick .nav { flex:none; display:flex; gap:6px; }
+  .pick .nav .btn, .pick .btn.sm { min-height:38px; padding:4px 10px; font-size:14px; }
+  .pick .chk { margin:0; font-size:14px; flex:1; }
+  .pick .row input[type=date] { flex:none; width:150px; }
+  /* 도면 층 이동 (v1.20) */
+  .flnav { display:flex; gap:6px; align-items:center; margin-top:6px; }
+  .flnav .btn { flex:none; min-height:36px; padding:4px 10px; font-size:14px; }
+  .flnav .muted { flex:1; text-align:center; font-size:12px; }
   .planbar .btn { flex:1; min-height:40px; padding:6px; font-size:14px; }
   .pinfo { font-size:13px; color:var(--sub); margin-top:6px; }
   .pinfo b.ok { color:var(--ok); } .pinfo b.no { color:var(--warn); }
@@ -135,6 +131,54 @@
   .vpip span { position:absolute; left:0; bottom:0; background:rgba(0,0,0,.6); color:#fff; font-size:11px; padding:1px 6px; }
   .viewer .bar { color:#fff; padding:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:14px; word-break:break-all; }
   .viewer .bar button { background:#fff; border:0; border-radius:6px; padding:8px 12px; font-size:14px; }
+  /* v1.21 (B안): 연속촬영 중심 */
+  .curtop { display:flex; gap:10px; align-items:center; }
+  .curtop .curinfo { flex:1; min-width:0; }
+  .curtop .lab { font-size:12px; color:var(--sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .curtop .room { font-size:34px; font-weight:800; color:var(--main); line-height:1.15; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .curtop .room.multi { font-size:22px; } .curtop .room.none { font-size:18px; color:var(--warn); }
+  .curtop .next { font-size:12px; color:var(--sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .curtop .chg { flex:none; width:auto; min-height:48px; padding:6px 12px; border:1px solid var(--line); border-radius:8px; font-size:15px; font-weight:700; }
+  .curtop .chg .arw { margin-left:2px; }
+  .shootbar { background:#152230; border-top:0; color:#fff; padding:6px 10px calc(6px + env(safe-area-inset-bottom)); }
+  .shootbar .lastrow { border-bottom:1px solid rgba(255,255,255,.15); padding-bottom:6px; margin-bottom:6px; }
+  .shootbar .lastrow img { border-color:rgba(255,255,255,.3); }
+  .shootbar .lastrow img:not([src]) { display:none; }
+  .shootbar .lastrow div { flex:1; min-width:0; color:#c9d3de; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .shootbar .mini { flex:none; background:rgba(255,255,255,.12); color:#fff; border:1px solid rgba(255,255,255,.25); border-radius:8px; padding:0 10px; min-height:36px; font-size:13px; }
+  .shootbar .barrow { justify-content:space-between; gap:8px; }
+  .bbtn { flex:1; min-width:0; min-height:62px; background:rgba(255,255,255,.12); color:#fff; border:1px solid rgba(255,255,255,.22); border-radius:12px; font-size:22px; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.1; padding:2px; }
+  .bbtn small { font-size:12px; color:#c9d3de; margin-top:2px; }
+  .bbtn.txt { font-size:16px; font-weight:700; }
+  .bbtn:disabled { opacity:.35; }
+  .bshut { flex:none; width:78px; height:78px; border-radius:50%; background:#fff; border:5px solid #8fa3b8; box-shadow:0 0 0 3px #fff inset; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; color:#152230; padding:0; line-height:1.1; }
+  .bshut:active { transform:scale(.94); background:#dde3ea; }
+  .bshut:disabled { opacity:.4; }
+  .shootbar .bcap { text-align:center; font-size:11px; color:#9fb0c2; margin-top:4px; }
+  body.has-bar main { padding-bottom:170px; }
+  .camtop b { font-size:16px; }
+  .camhead { position:absolute; top:48px; left:0; right:0; padding:10px 12px; background:linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,.25)); }
+  .camhead .camroom { text-align:left; background:none; border:0; padding:0; margin:0 0 8px; }
+  .camroom .lab { font-size:12px; opacity:.85; display:block; }
+  .camhead .camroom b { font-size:40px; line-height:1.1; }
+  .camnav { display:flex; gap:8px; }
+  .camnav .cambtn { flex:1; width:auto; height:60px; font-size:18px; font-weight:700; border:1px solid rgba(255,255,255,.3); }
+  .cambot .camnav .cambtn { height:50px; font-size:15px; font-weight:400; }
+  .camshoot { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .camshoot .camlast { flex:1; min-width:0; margin:0; }
+  .camlast b { display:block; font-size:16px; }
+  .camlast div { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .camcap { text-align:center; font-size:12px; opacity:.75; margin-top:8px; }
+  .camview .shutter { width:84px; height:84px; flex:none; }
+  .listtop .row { align-items:center; }
+  .listtop #selUnsent { flex:none; width:auto; min-height:46px; }
+  .selbox { background:#e8f0f8; border-radius:8px; padding:8px 10px; margin:10px 0 8px; font-size:15px; }
+  .selbox b { color:var(--main); } .selbox .muted { display:block; margin-top:2px; }
+  .delrow { margin-top:12px; padding-top:10px; border-top:1px dashed var(--line); }
+  .rgroup { padding:10px; }
+  .rgroup .group { margin:0 0 8px; }
+  .rgroup .group .st { font-size:12px; font-weight:400; margin-left:auto; margin-right:8px; }
+  .rgroup .group .st.no { color:var(--warn); } .rgroup .group .st.ok { color:var(--ok); }
 </style>
 </head>
 <body>
@@ -156,37 +200,39 @@
     </div>
 
     <div class="card" id="pickCard">
-      <button class="foldhead" data-fold="pickBody"><span>호실</span><span class="sum" id="pickSum"></span><span class="arw">▾</span></button>
-      <div id="pickBody" class="foldbody hidden">
-      <div class="row">
-        <div><label class="f">건물</label><select id="selB"></select></div>
-        <div><label class="f">층</label><select id="selF"></select></div>
-      </div>
-      <label class="chk"><input type="checkbox" id="multiChk">합쳐진 호실 (같은 층, 최대 4개)</label>
-      <div id="singleBox">
-        <label class="f">호실</label>
-        <select id="selR"></select>
-        <div class="row" style="margin-top:8px">
-          <button class="btn" id="prevR">◀ 이전 호실</button>
-          <button class="btn" id="nextR">다음 호실 ▶</button>
+      <div class="curtop">
+        <div class="curinfo">
+          <div class="lab" id="pickSum"></div>
+          <div class="room" id="curRoom">-</div>
+          <div class="next" id="nextName"></div>
         </div>
+        <button class="foldhead chg" data-fold="pickBody">호실 변경<span class="arw">▾</span></button>
+      </div>
+      <div id="pickBody" class="foldbody hidden pick">
+      <div class="row">
+        <select id="selB" aria-label="건물"></select>
+        <select id="selF" aria-label="층"></select>
+        <div id="singleBox" class="sr"><select id="selR" aria-label="호실"></select></div>
+      </div>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="multiChk">합쳐진 호실 (최대 4개)</label>
       </div>
       <div id="multiBox" class="hidden">
         <div class="mgrid" id="mgrid"></div>
-        <button class="btn" style="width:100%;margin-top:8px" id="mClear">선택 해제</button>
+        <button class="btn sm" style="width:100%;margin-top:6px" id="mClear">선택 해제</button>
       </div>
-      <label class="f">호실 검색</label>
-      <input type="search" id="q" placeholder="예: 305, L0305" inputmode="search" autocomplete="off">
+      <div class="row">
+        <input type="search" id="q" placeholder="호실 검색 (예: 305)" inputmode="search" autocomplete="off" aria-label="호실 검색">
+        <input type="date" id="dt" aria-label="날짜 (파일명에 들어감)" title="날짜 (파일명에 들어감)">
+      </div>
       <div class="results" id="qres"></div>
-      <label class="f">날짜 (파일명에 들어감)</label>
-      <input type="date" id="dt">
       </div>
     </div>
 
     <div class="card hidden" id="planCard">
       <button class="foldhead" data-fold="planBody"><span id="planTitle">도면</span><span class="sum" id="planSum"></span><span class="arw">▾</span></button>
       <div id="planBody" class="foldbody hidden">
-      <div class="muted" style="font-size:12px;margin-top:6px">한 손가락으로 누르면 핀 · 두 손가락으로 이동/확대</div>
+      <div class="flnav"><button class="btn" id="flDown">◀</button><span class="muted">한 손가락: 핀 · 두 손가락: 이동/확대</span><button class="btn" id="flUp">▶</button></div>
       <div class="planbox" id="planBox"><img id="planImg" alt=""><div class="msg hidden" id="planMsg"></div></div>
       <div class="planbar">
         <label class="chk" style="flex:1;margin:0"><input type="checkbox" id="noRoomChk">호실 미지정</label>
@@ -202,25 +248,25 @@
 
   <!-- 목록 -->
   <section id="tab-list" class="hidden">
-    <div class="card">
+    <div class="card listtop">
       <div class="row">
-        <div><label class="f">날짜</label><select id="lDate"></select></div>
-      </div>
-      <div class="toolbar" style="margin-top:10px">
-        <button class="btn" id="selAll">전체 선택</button>
-        <button class="btn" id="selNone">선택 해제</button>
+        <select id="lDate" aria-label="날짜"></select>
         <button class="btn" id="selUnsent">미전송만 선택</button>
       </div>
+      <div class="selbox" id="selInfo"></div>
       <div class="toolbar">
-        <button class="btn main" id="shareBtn">공유</button>
-        <button class="btn" id="jpgBtn">JPG 저장</button>
-        <button class="btn" id="zipBtn">ZIP 저장</button>
+        <button class="btn" id="selAll">전체 선택</button>
+        <button class="btn" id="selNone">선택 해제</button>
       </div>
       <div class="toolbar">
+        <button class="btn" id="shareBtn">공유</button>
+        <button class="btn" id="jpgBtn">JPG 저장</button>
+        <button class="btn main" id="zipBtn">ZIP 저장</button>
+      </div>
+      <div class="toolbar delrow">
         <button class="btn danger" id="origDelBtn">원본만 삭제</button>
         <button class="btn danger" id="delBtn">삭제</button>
       </div>
-      <div class="muted" id="selInfo"></div>
     </div>
     <div id="gallery"></div>
   </section>
@@ -290,15 +336,15 @@
 </main>
 
 <div class="shootbar" id="shootBar">
-  <div class="lastrow hidden" id="lastBox"><img id="lastImg" alt=""><div id="lastName"></div></div>
+  <div class="lastrow" id="lastBox"><img id="lastImg" alt=""><div id="lastName">아직 저장한 사진이 없습니다</div>
+    <button class="mini" id="shootBtn" title="휴대폰 기본 카메라로 1장">📷 한 장</button>
+    <button class="mini" id="importBtn" title="갤러리에서 가져오기">🖼 가져오기</button>
+  </div>
   <div class="barrow">
-    <div class="cur">
-      <div class="room" id="curRoom">-</div>
-      <div class="next" id="nextName"></div>
-    </div>
-    <button class="btn side" id="importBtn" title="갤러리에서 가져오기">🖼<small>가져오기</small></button>
-    <button class="btn main shoot" id="shootBtn">📷<small>촬영</small></button>
-    <button class="btn main shoot" id="burstBtn">⏩<small>연속촬영</small></button>
+    <button class="bbtn" id="prevR">◀<small>이전 호실</small></button>
+    <button class="bshut" id="burstBtn" aria-label="연속촬영">연속<br>촬영</button>
+    <button class="bbtn" id="nextR">▶<small>다음 호실</small></button>
+    <button class="bbtn txt" id="toList">목록<small>사진 확인</small></button>
   </div>
   <input type="file" id="cam" accept="image/*" capture="environment" class="hidden">
   <input type="file" id="gal" accept="image/*" multiple class="hidden">
@@ -306,7 +352,14 @@
 <div class="camview hidden" id="camView">
   <video id="camVideo" playsinline muted autoplay></video>
   <div class="camflash" id="camFlash"></div>
-  <div class="camtop"><span id="camInfo"></span><button id="camClose">닫기</button></div>
+  <div class="camtop"><b>연속촬영</b><span id="camInfo"></span><button id="camClose">닫기 ✕</button></div>
+  <div class="camhead">
+    <button class="camroom" id="camRoomBtn"><span class="lab" id="camWhere"></span><b id="camRoom"></b><span id="camNext"></span><em>호실 번호를 눌러 직접 입력</em></button>
+    <div class="camnav">
+      <button class="cambtn" id="camPrev">◀ 이전 호실</button>
+      <button class="cambtn" id="camNextR">다음 호실 ▶</button>
+    </div>
+  </div>
   <div class="campick hidden" id="camPick">
     <div class="row" style="gap:6px">
       <input type="text" id="camQ" inputmode="numeric" autocomplete="off" placeholder="호실 번호 (예: 305, 8201)">
@@ -316,13 +369,15 @@
     <button class="camnone" id="camNone">현재 층 '호실 미지정'으로</button>
   </div>
   <div class="cambot">
-    <button class="camroom" id="camRoomBtn"><b id="camRoom"></b><span id="camNext"></span><em>눌러서 호실 번호 입력</em></button>
-    <div class="camctl">
-      <button class="cambtn" id="camPrev">◀<small>이전 호실</small></button>
+    <div class="camshoot">
+      <div class="camlast"><img id="camLastImg" alt=""><div><b id="camCnt">이번 촬영 0장</b><span id="camLastName"></span></div></div>
       <button class="shutter" id="camShutter" aria-label="촬영"></button>
-      <button class="cambtn" id="camNextR">▶<small>다음 호실</small></button>
     </div>
-    <div class="camlast"><img id="camLastImg" alt=""><span id="camLastName"></span></div>
+    <div class="camnav">
+      <button class="cambtn" id="camImport">🖼 가져오기</button>
+      <button class="cambtn" id="camNoRoom">호실 미지정</button>
+    </div>
+    <div class="camcap">셔터 → 다음 호실 → 셔터를 반복합니다</div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -334,7 +389,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.19';
+const APP_VER = 'v1.21';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
@@ -497,10 +552,10 @@ function renderCur() {
   $('curRoom').classList.toggle('none', none || (st.multi && !k));
   $('nextName').textContent = k ? makeName(k, dateStr(), peekSeq(k, dateStr())) : '';
   const list = roomsOf(st.b, st.f), i = list.findIndex(r => r.room === st.r);
-  $('prevR').disabled = i <= 0; $('nextR').disabled = !list.length || i >= list.length - 1;
+  $('prevR').disabled = st.multi || i <= 0; $('nextR').disabled = st.multi || !list.length || i >= list.length - 1;
   const d = $('dt').value || todayISO();
   if (camStream) camRender();
-  $('pickSum').textContent = st.b ? `${st.b} · ${floorLabel(st.f)} · ${st.multi ? (k || '선택 없음') : (st.r || '미지정')} · ${d.slice(2).replace(/-/g, '.')}` : '';
+  $('pickSum').textContent = st.b ? `현재 호실 · ${st.b} ${floorLabel(st.f)} · ${d.slice(2).replace(/-/g, '.')}` + (st.multi ? ' · 합쳐진 호실' : '') : '';
   planSync();
 }
 $('selB').onchange = e => { st.b = e.target.value; st.f = ''; st.r = ''; st.rs = []; renderPick(); };
@@ -570,6 +625,7 @@ async function planSync(force) {
     planUrl = null; if (planBmp && planBmp.close) planBmp.close(); planBmp = null;
     if (!force) { st.pin = null; lastFocus = null; }
     $('planTitle').textContent = `도면 · ${st.b} ${floorLabel(st.f)}`;
+    renderFloorNav();
     if (plan) {
       $('planMsg').classList.add('hidden');
       $('planImg').classList.remove('hidden');
@@ -766,6 +822,21 @@ $('noRoomChk').onchange = e => {
 };
 $('pzFit').onclick = fitView;
 $('pinClear').onclick = () => { st.pin = null; saveSt(); drawMarks(); };
+// 도면 좌우 층 이동: 같은 건물의 아래층(◀) / 위층(▶). 호실은 비움(호실 미지정 상태)
+function renderFloorNav() {
+  const fl = floorsOf(st.b), i = fl.indexOf(st.f);
+  $('flDown').textContent = i > 0 ? `◀ ${floorLabel(fl[i - 1])}` : '◀';
+  $('flUp').textContent = i >= 0 && i < fl.length - 1 ? `${floorLabel(fl[i + 1])} ▶` : '▶';
+  $('flDown').disabled = i <= 0; $('flUp').disabled = i < 0 || i >= fl.length - 1;
+}
+function stepFloor(d) {
+  const fl = floorsOf(st.b), i = fl.indexOf(st.f), f = fl[i + d];
+  if (i < 0 || !f) return;
+  st.f = f; st.r = ''; st.rs = []; renderPick();
+  toast(`${st.b} ${floorLabel(f)}`, 1200);
+}
+$('flDown').onclick = () => stepFloor(-1);
+$('flUp').onclick = () => stepFloor(1);
 $('allChk').onchange = e => { showAll = e.target.checked; drawMarks(); setTimeout(sizePlan, 0); };
 $('planMiss').onclick = e => {
   const b = e.target.closest('[data-miss]'); if (!b) return;
@@ -940,7 +1011,7 @@ window.addEventListener('popstate', e => {
 });
 
 /* ---------- 연속 촬영 (앱 안 카메라) ---------- */
-let camStream = null, camCap = null, camBusy = 0;
+let camStream = null, camCap = null, camBusy = 0, camN = 0;
 async function camOpen() {
   if (!curKey()) { toast('호실을 선택하세요'); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('이 브라우저에서는 연속 촬영을 쓸 수 없습니다', 3500); return; }
@@ -954,6 +1025,7 @@ async function camOpen() {
   const set = track && track.getSettings ? track.getSettings() : {};
   $('camInfo').textContent = set.width ? `미리보기 ${set.width}×${set.height}` : '';
   $('camView').classList.remove('hidden');
+  camN = 0; $('camCnt').textContent = '이번 촬영 0장';
   camDepth = pushOverlay(camCloseNow);
   camRender();
 }
@@ -968,6 +1040,7 @@ function camCloseNow() {
 }
 function camRender() {
   const k = curKey();
+  $('camWhere').textContent = `촬영 대상 · ${st.b} ${floorLabel(st.f)}` + (st.multi ? ' · 합쳐진 호실' : '');
   $('camRoom').textContent = !st.multi && !st.r ? `호실 미지정 (${st.b} ${floorLabel(st.f)})` : (k || '-');
   $('camNext').textContent = (k ? makeName(k, dateStr(), peekSeq(k, dateStr())) : '') + (plan && st.pin ? ' · 핀 있음' : '');
   const list = roomsOf(st.b, st.f), i = list.findIndex(r => r.room === st.r);
@@ -1016,11 +1089,11 @@ $('camRes').onclick = e => {
   popOverlay();
   renderPick(); camRender(); toast(r.room + ' 선택');
 };
-$('camNone').onclick = () => {
-  st.multi = false; st.rs = []; st.r = ''; st.noRoom = true; lastFocus = '';
-  popOverlay();
-  renderPick(); camRender();
-};
+function camSetNone() { st.multi = false; st.rs = []; st.r = ''; st.noRoom = true; lastFocus = ''; renderPick(); camRender(); }
+$('camNone').onclick = () => { popOverlay(); camSetNone(); };
+$('camNoRoom').onclick = () => { camSetNone(); toast('호실 미지정 (' + st.b + ' ' + floorLabel(st.f) + ')'); };
+$('camImport').onclick = () => $('importBtn').click();
+$('toList').onclick = () => document.querySelector('nav button[data-tab="list"]').click();
 $('camClose').onclick = camClose;
 $('camPrev').onclick = () => { stepRoom(-1); camRender(); };
 $('camNextR').onclick = () => { stepRoom(1); camRender(); };
@@ -1030,7 +1103,8 @@ $('camShutter').onclick = async () => {
   camBusy++;
   try {
     const blob = await camGrab();
-    if (blob) { await saveCapture(blob, true); camRender(); }
+    if (blob && await saveCapture(blob, true)) { camN++; $('camCnt').textContent = `이번 촬영 ${camN}장`; }
+    camRender();
   } finally { camBusy--; }
 };
 
@@ -1054,13 +1128,16 @@ async function renderList() {
   const byRoom = {};
   list.forEach(p => (byRoom[p.room] = byRoom[p.room] || []).push(p));
   g.innerHTML = Object.keys(byRoom).sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })).map(room =>
-    `<div class="group"><span>${room} (${byRoom[room].length})</span><button data-gsel="${room}">이 호실 선택</button></div>
+    { const ps = byRoom[room], un = ps.filter(p => !p.sent).length;
+      return `<div class="card rgroup"><div class="group"><span>${room} · ${ps.length}장</span>` +
+      (un ? `<span class="st no">미전송 ${un}</span>` : '<span class="st ok">전송 완료</span>') +
+      `<button data-gsel="${room}">이 호실 선택</button></div>
      <div class="grid">${byRoom[room].map(p => {
        const u = URL.createObjectURL(imgOf(p)); urls.push(u);
        return `<div class="ph${selected.has(p.id) ? ' sel' : ''}" data-id="${p.id}">
          <img src="${u}" loading="lazy" alt=""><div class="ck"></div>${p.sent ? '<div class="sent">전송</div>' : ''}${p.blob ? '' : '<div class="only">썸네일</div>'}${p.pin ? '<div class="loc">📍</div>' : ''}
          <div class="nm">${p.name}</div></div>`;
-     }).join('')}</div>`).join('');
+     }).join('')}</div></div>`; }).join('');
   updSel();
 }
 function shown() { const d = $('lDate').value; return d ? photos.filter(p => p.date === d) : photos; }
@@ -1068,7 +1145,11 @@ function updSel() {
   document.querySelectorAll('.ph').forEach(el => el.classList.toggle('sel', selected.has(+el.dataset.id)));
   const n = selected.size;
   const bytes = photos.filter(p => selected.has(p.id)).reduce((s, p) => s + (p.blob ? p.blob.size : 0), 0);
-  $('selInfo').textContent = n ? `${n}장 선택 (${(bytes / 1048576).toFixed(1)}MB)` : '사진을 눌러 선택하세요. 길게 누르면 크게 봅니다.';
+  const orig = photos.filter(p => selected.has(p.id) && p.blob).length;
+  $('selInfo').innerHTML = n ? `<b>선택 ${n}장</b> · 원본 ${orig}장 (${(bytes / 1048576).toFixed(1)}MB)<span class="muted">사진을 누르면 선택, 길게 누르면 크게 봅니다.</span>`
+                             : '선택한 사진 없음<span class="muted">사진을 누르면 선택, 길게 누르면 크게 봅니다.</span>';
+  const un = shown().filter(p => !p.sent).length;
+  $('selUnsent').textContent = `미전송 ${un}장 선택`; $('selUnsent').disabled = !un;
   ['shareBtn', 'jpgBtn', 'zipBtn', 'origDelBtn', 'delBtn'].forEach(id => $(id).disabled = !n);
 }
 $('lDate').onchange = () => { selected.clear(); renderList(); };
