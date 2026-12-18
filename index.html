@@ -287,6 +287,7 @@
         건물 열이 있으면: 호실번호에서 건물 코드를 뗀 나머지로 층을 읽습니다(예: K16 / K16305 → 3F).<br>
         건물 열이 없으면: 아래 '건물 코드'와 앞부분이 일치하는 것을 건물로 보고, 일치하는 코드가 없으면 앞 2자리를 건물로 봅니다.<br>
         층 = 건물 코드 뒤 숫자에서 끝 2자리를 뺀 값 (305 → 3F, 1201 → 12F, B105·007 → B1F).<br>
+        건물·층·호실 순서는 CSV에 적힌 순서 그대로입니다.<br>
         "층" 열을 넣으면 그 값을 우선 사용합니다. 저장 형식은 "CSV UTF-8" 또는 "CSV(쉼표로 분리)" 모두 가능합니다.
       </div>
       <input type="file" id="csvIn" accept=".csv,.txt,text/csv,text/plain" class="hidden">
@@ -391,7 +392,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.22';
+const APP_VER = 'v1.23';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
@@ -509,8 +510,7 @@ function loadRoomsFromRows(rows) {
   }
   if (!out.length) throw new Error('호실번호를 찾지 못했습니다.');
   LS.set('bldgCodes', codeList.sort());
-  out.sort(cmpRoom);
-  return out;
+  return out;   // v1.23: 정렬하지 않고 CSV(엑셀) 순서 그대로
 }
 
 /* ---------- 선택 상태 ---------- */
@@ -523,8 +523,9 @@ function curKey() {
 }
 function saveSt() { LS.set('state', st); }
 const uniq = a => [...new Set(a)];
-function bldgs() { return uniq(rooms.map(r => r.bldg)).sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })); }
-function floorsOf(b) { return uniq(rooms.filter(r => r.bldg === b).map(r => r.floor)).sort((a, c) => floorKey(a) - floorKey(c)); }
+// 건물·층·호실 순서는 CSV(엑셀)에 처음 나온 순서 (v1.23)
+function bldgs() { return uniq(rooms.map(r => r.bldg)); }
+function floorsOf(b) { return uniq(rooms.filter(r => r.bldg === b).map(r => r.floor)); }
 function roomsOf(b, f) { return rooms.filter(r => r.bldg === b && r.floor === f); }
 function fillSel(sel, items, val, lab) {
   sel.innerHTML = items.map(v => `<option value="${v}">${lab ? lab(v) : v}</option>`).join('');
