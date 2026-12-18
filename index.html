@@ -180,6 +180,14 @@
   .rgroup .group { margin:0 0 8px; }
   .rgroup .group .st { font-size:12px; font-weight:400; margin-left:auto; margin-right:8px; }
   .rgroup .group .st.no { color:var(--warn); } .rgroup .group .st.ok { color:var(--ok); }
+  /* v1.24: 도면 확인은 설정에서 여는 전체 화면 */
+  .chkview { position:fixed; inset:0; z-index:12; background:var(--bg); display:flex; flex-direction:column; }
+  .chkhead { background:#fff; border-bottom:1px solid var(--line); padding:8px 12px; display:flex; gap:8px; align-items:center; }
+  .chkhead b { font-size:17px; } .chkhead .muted { flex:1; font-size:12px; } .chkhead .btn { min-height:40px; padding:6px 14px; }
+  .chkbody { flex:1; overflow:auto; padding:10px 12px 24px; }
+  #planBody:not(.chkmode) .chkonly, .chkmode .shootonly { display:none !important; }
+  .plsel { display:flex; gap:6px; margin-bottom:8px; } .plsel .btn { flex:1; min-height:40px; font-size:14px; padding:6px; }
+  table.t td.ck { width:30px; } table.t td.ck input { width:22px; height:22px; }
 </style>
 </head>
 <body>
@@ -234,15 +242,16 @@
       <button class="foldhead" data-fold="planBody"><span id="planTitle">도면</span><span class="sum" id="planSum"></span><span class="arw">▾</span></button>
       <div id="planBody" class="foldbody hidden">
       <div class="flnav"><button class="btn" id="flDown">◀</button><select id="flSel" aria-label="도면 건물·층 선택"></select><button class="btn" id="flUp">▶</button></div>
-      <div class="muted flhint">한 손가락: 핀 · 두 손가락: 이동/확대</div>
+      <div class="muted flhint">길게 누르기(1초): 핀 · 끌기: 이동 · 두 손가락: 확대</div>
+      <select class="chkonly" id="chkRoom" aria-label="위치를 고칠 호실" style="margin-top:6px;font-size:15px;padding:7px"></select>
       <div class="planbox" id="planBox"><img id="planImg" alt=""><div class="msg hidden" id="planMsg"></div></div>
       <div class="planbar">
-        <label class="chk" style="flex:1;margin:0"><input type="checkbox" id="noRoomChk">호실 미지정</label>
+        <label class="chk shootonly" style="flex:1;margin:0"><input type="checkbox" id="noRoomChk">호실 미지정</label>
         <button class="btn" id="pzFit" style="flex:none;width:72px">전체</button>
         <button class="btn" id="pinClear" style="flex:none;width:88px">핀 지우기</button>
       </div>
       <div class="planbar hidden" id="pinSaveRow"><button class="btn" id="pinSaveRoom">현재 핀을 이 호실 위치로 등록</button></div>
-      <label class="chk" style="margin:8px 0 0"><input type="checkbox" id="allChk">도면 확인 (등록된 호실 번호 모두 표시)<span class="muted" id="allSum" style="margin-left:6px"></span></label>
+      <div class="chkonly muted" id="allSum" style="margin-top:8px"></div>
       <div class="pmiss hidden" id="planMiss"></div>
       </div>
     </div>
@@ -383,6 +392,10 @@
     <div class="camcap">셔터 → 다음 호실 → 셔터를 반복합니다</div>
   </div>
 </div>
+<div class="chkview hidden" id="chkView">
+  <div class="chkhead"><b>도면 확인</b><span class="muted">파랑 = 자동 인식 · 초록 = 직접 등록</span><button class="btn" id="chkClose">닫기</button></div>
+  <div class="chkbody" id="chkSlot"></div>
+</div>
 <div class="toast" id="toast"></div>
 <div class="viewer hidden" id="viewer">
   <div class="bar"><span id="vName"></span><button id="vClose">닫기</button></div>
@@ -392,7 +405,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.23';
+const APP_VER = 'v1.24';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
@@ -737,26 +750,43 @@ function drawMarks() {
 }
 // 도면 확인: 위치 개수와 위치 없는 호실 목록 (누르면 그 호실 선택 → 핀 찍고 등록)
 function renderMiss() {
-  $('allChk').checked = showAll;
   const list = roomsOf(st.b, st.f).map(r => r.room), miss = plan ? list.filter(r => !(plan.rooms && plan.rooms[r])) : [];
-  $('allSum').textContent = plan ? `위치 ${list.length - miss.length}/${list.length}` : '';
+  $('allSum').textContent = plan ? `${st.b} ${floorLabel(st.f)} 호실 위치 ${list.length - miss.length}/${list.length}` : '이 층은 도면이 등록되지 않았습니다.';
   $('planMiss').classList.toggle('hidden', !showAll || !plan);
+  if (showAll) {
+    $('chkRoom').innerHTML = '<option value="">— 위치를 고칠 호실 선택 —</option>' +
+      list.map(r => `<option value="${r}">${r}${plan && plan.rooms && plan.rooms[r] ? (plan.rooms[r].m ? ' (직접 등록)' : '') : ' (위치 없음)'}</option>`).join('');
+    $('chkRoom').value = !st.multi && list.includes(st.r) ? st.r : '';
+  }
   $('planMiss').innerHTML = !miss.length ? '<span class="muted">모든 호실 위치가 등록되어 있습니다. 파란 번호 = 자동 인식, 초록 번호 = 직접 등록.</span>'
     : `<b style="color:var(--warn)">위치 없음 ${miss.length}개</b> <span class="muted">(눌러서 선택 → 도면에 핀 → 등록)</span><br>` +
       miss.map(r => `<button data-miss="${r}" class="${!st.multi && st.r === r ? 'on' : ''}">${r}</button>`).join('');
 }
-// 터치: 한 손가락 = 핀 지정만, 두 손가락 = 이동·확대/축소 (실수로 도면이 움직이지 않도록)
-// PC 마우스: 끌기 = 이동, 휠 = 확대/축소
+// 터치 (v1.24): 1초 길게 누르기 = 핀(+진동), 한 손가락 끌기 = 이동, 두 손가락 = 이동·확대/축소. 짧게 누르면 안내만
+// PC 마우스: 클릭 = 핀, 끌기 = 이동, 휠 = 확대/축소
 (() => {
   const box = $('planBox'), pts = new Map();
-  let start = null, moved = false, pinch = null;
+  let start = null, moved = false, pinch = null, holdT = null;
+  const HOLD_MS = 1000;
+  const stopHold = () => { clearTimeout(holdT); holdT = null; };
   const rect = () => box.getBoundingClientRect();
   box.addEventListener('pointerdown', e => {
     if (!plan) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { box.setPointerCapture(e.pointerId); } catch (err) {}
-    if (pts.size === 1) { start = { x: e.clientX, y: e.clientY, t: Date.now(), tx: view.tx, ty: view.ty, mouse: e.pointerType === 'mouse' }; moved = false; pinch = null; }
+    if (pts.size === 1) {
+      start = { x: e.clientX, y: e.clientY, t: Date.now(), tx: view.tx, ty: view.ty, mouse: e.pointerType === 'mouse', done: false }; moved = false; pinch = null;
+      stopHold();
+      if (!start.mouse) holdT = setTimeout(() => {
+        holdT = null;
+        if (!start || moved || pts.size !== 1) return;
+        start.done = true; const r = rect();
+        tapAt(start.x - r.left, start.y - r.top);
+        if (navigator.vibrate) navigator.vibrate(40);
+      }, HOLD_MS);
+    }
     if (pts.size === 2) {
+      stopHold();
       const [a, b] = [...pts.values()], r = rect();
       pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: view.s, tx: view.tx, ty: view.ty,
                 mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top };
@@ -775,21 +805,27 @@ function renderMiss() {
       view.s = ns; view.tx = mx - px * ns; view.ty = my - py * ns; applyView();
     } else if (start && pts.size === 1) {
       const dx = e.clientX - start.x, dy = e.clientY - start.y;
-      if (Math.hypot(dx, dy) > 10) moved = true;
-      if (moved && start.mouse) { view.tx = start.tx + dx; view.ty = start.ty + dy; applyView(); }
+      if (!moved && Math.hypot(dx, dy) > 10) { moved = true; stopHold(); }
+      if (moved && !start.done) { view.tx = start.tx + dx; view.ty = start.ty + dy; applyView(); }
     }
   });
   const end = (e, cancel) => {
     if (!pts.has(e.pointerId)) return;
     pts.delete(e.pointerId);
     if (cancel) moved = true;
+    if (pts.size === 1 && pinch) start = null;   // 두 손가락 중 하나를 뗀 뒤 남은 손가락으로 도면이 튀지 않게
     if (pts.size === 0) {
-      if (!moved && start && Date.now() - start.t < 600) { const r = rect(); tapAt(e.clientX - r.left, e.clientY - r.top); }
+      stopHold();
+      if (!moved && start && !start.done) {
+        if (start.mouse) { const r = rect(); tapAt(e.clientX - r.left, e.clientY - r.top); }
+        else toast('핀은 1초 동안 길게 누르세요', 1500);
+      }
       start = null; pinch = null;
     }
   };
   box.addEventListener('pointerup', e => end(e, false));
   box.addEventListener('pointercancel', e => end(e, true));
+  box.addEventListener('contextmenu', e => e.preventDefault());
   box.addEventListener('wheel', e => { if (!plan) return; e.preventDefault(); const r = rect(); zoomAt(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
 })();
 // 도면 좌표 (x, y)에서 가장 가까운 실번호 위치(도면 긴 변의 4% 이내)의 호실
@@ -854,7 +890,7 @@ function stepFloor(d) {
 $('flSel').onchange = e => { const [b, f] = e.target.value.split('|'); goFloor(b, f); };
 $('flDown').onclick = () => stepFloor(-1);
 $('flUp').onclick = () => stepFloor(1);
-$('allChk').onchange = e => { showAll = e.target.checked; drawMarks(); setTimeout(sizePlan, 0); };
+$('chkRoom').onchange = e => { st.multi = false; st.rs = []; st.noRoom = false; st.r = e.target.value; saveSt(); renderCur(); };
 $('planMiss').onclick = e => {
   const b = e.target.closest('[data-miss]'); if (!b) return;
   st.multi = false; st.rs = []; st.noRoom = false; st.r = b.dataset.miss; renderPick();
@@ -1575,29 +1611,50 @@ $('pdfReg').onclick = async () => {
 async function renderPlanList() {
   if (!db) return;
   const ps = (await pAll()).sort((a, b) => a.bldg.localeCompare(b.bldg, 'ko', { numeric: true }) || floorKey(a.floor) - floorKey(b.floor));
-  $('planList').innerHTML = ps.length ? `<table class="t">${ps.map(p => {
+  $('planList').innerHTML = ps.length ? `<div class="plsel"><button class="btn" data-pall="1">전체 선택</button>
+      <button class="btn danger" data-pdelsel="1">선택한 도면 삭제</button></div><table class="t">${ps.map(p => {
     const n = roomsOf(p.bldg, p.floor).length, k = Object.keys(p.rooms || {}).length;
-    return `<tr><td><b>${p.bldg} ${floorLabel(p.floor)}</b></td><td>${p.file} ${p.page}쪽<br>${p.at}</td><td>위치 ${k}/${n}</td>
-      <td><button class="btn" style="min-height:32px;padding:4px 8px;font-size:12px;margin-bottom:4px" data-pchk="${p.key}">확인</button>
-        <button class="btn danger" style="min-height:32px;padding:4px 8px;font-size:12px" data-pdel="${p.key}">삭제</button></td></tr>`;
+    return `<tr><td class="ck"><input type="checkbox" data-psel="${p.key}" aria-label="${p.bldg} ${floorLabel(p.floor)} 선택"></td>
+      <td><b>${p.bldg} ${floorLabel(p.floor)}</b></td><td>${p.file} ${p.page}쪽<br>${p.at}</td><td>위치 ${k}/${n}</td>
+      <td><button class="btn" style="min-height:36px;padding:4px 10px;font-size:13px" data-pchk="${p.key}">확인</button></td></tr>`;
   }).join('')}</table>` : '등록된 도면 없음';
 }
+// 도면 확인 (v1.24): 설정 위 전체 화면. 촬영 탭의 도면 칸(#planBody)을 옮겨 와 호실 번호 전체 표시·위치 없음 목록·위치 고치기
+let chkSave = null;
+async function chkOpen(key) {
+  const p = await pGet(key); if (!p) return;
+  chkSave = { st: { b: st.b, f: st.f, r: st.r, multi: st.multi, rs: [...st.rs], noRoom: st.noRoom, pin: st.pin },
+              hidden: $('planBody').classList.contains('hidden'), h: $('planBox').style.height };
+  Object.assign(st, { b: p.bldg, f: p.floor, r: '', multi: false, rs: [], noRoom: false, pin: null });
+  showAll = true; lastFocus = '';
+  const body = $('planBody');
+  $('chkSlot').appendChild(body); body.classList.remove('hidden'); body.classList.add('chkmode');
+  $('chkView').classList.remove('hidden'); pushOverlay(chkCloseNow);
+  $('planBox').style.height = Math.max(240, Math.floor(window.innerHeight * 0.6)) + 'px';
+  renderPick(); await planSync(true); fitView(); drawMarks();
+}
+async function chkCloseNow() {
+  const body = $('planBody'), sv = chkSave; chkSave = null;
+  body.classList.remove('chkmode'); $('planCard').appendChild(body);
+  body.classList.toggle('hidden', sv.hidden); $('planBox').style.height = sv.h;
+  $('chkView').classList.add('hidden');
+  showAll = false; Object.assign(st, sv.st); lastFocus = null;
+  renderPick(); await planSync(true);
+  st.pin = sv.st.pin; saveSt(); fitView(); drawMarks(); renderPlanList();
+}
+$('chkClose').onclick = () => popOverlay();
 $('planList').onclick = async e => {
   const c = e.target.closest('[data-pchk]');
-  if (c) {   // 도면 확인: 촬영 탭 도면을 그 층으로 열고 호실 번호를 모두 표시
-    const p = await pGet(c.dataset.pchk); if (!p) return;
-    Object.assign(st, { b: p.bldg, f: p.floor, r: '', multi: false, rs: [], noRoom: false, pin: null });
-    showAll = true; lastFocus = '';
-    document.querySelector('nav button[data-tab="shoot"]').click();
-    renderPick(); await planSync(true);
-    const h = document.querySelector('[data-fold="planBody"]');
-    if ($('planBody').classList.contains('hidden')) h.click(); else { sizePlan(); fitView(); }
-    window.scrollTo(0, $('planCard').offsetTop - 8);
-    return;
-  }
-  const b = e.target.closest('[data-pdel]'); if (!b) return;
-  if (!confirm('이 층의 도면과 호실 위치를 삭제합니다. 이미 찍은 사진의 위치 도면은 유지됩니다.')) return;
-  await pDel(b.dataset.pdel); renderPlanList(); planSync(true);
+  if (c) { chkOpen(c.dataset.pchk); return; }
+  const boxes = [...$('planList').querySelectorAll('[data-psel]')];
+  if (e.target.closest('[data-pall]')) { const all = boxes.every(x => x.checked); boxes.forEach(x => x.checked = !all); return; }
+  if (!e.target.closest('[data-pdelsel]')) return;
+  const keys = boxes.filter(x => x.checked).map(x => x.dataset.psel);
+  if (!keys.length) { toast('삭제할 도면을 체크하세요'); return; }
+  const labs = keys.map(k => { const [b, f] = k.split('|'); return `${b} ${floorLabel(f)}`; });
+  if (!confirm(`도면 ${keys.length}개를 삭제합니다.\n${labs.join(', ')}\n\n도면과 호실 위치(직접 등록한 위치 포함)가 지워지며 되돌릴 수 없습니다. 이미 찍은 사진의 위치 도면은 유지됩니다.`)) return;
+  for (const k of keys) await pDel(k);
+  toast(`도면 ${keys.length}개 삭제`); renderPlanList(); planSync(true);
 };
 
 /* ---------- (삭제됨) 두레이 연결 시험: 예전 버전에서 저장한 토큰을 지움 ---------- */
