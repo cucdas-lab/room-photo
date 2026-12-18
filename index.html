@@ -120,6 +120,8 @@
   .prow canvas { width:80px; border:1px solid var(--line); flex:none; }
   .prow .pn { width:34px; font-size:13px; color:var(--sub); flex:none; }
   .prow select { font-size:15px; padding:6px; }
+  .prow .psel { flex:1; min-width:0; } .prow .psel > div { display:flex; gap:8px; }
+  .prow .pnote { font-size:12px; color:var(--sub); margin-top:3px; } .prow .pnote.no { color:var(--warn); }
   .res { font-size:13px; line-height:1.5; border-bottom:1px solid var(--line); padding:6px 0; word-break:break-all; }
   .viewer { position:fixed; inset:0; background:#000; z-index:30; display:flex; flex-direction:column; }
   .viewer .vmain { flex:1; min-height:0; position:relative; }
@@ -247,7 +249,7 @@
     <div class="card">
       <h2>도면 등록 (PDF)</h2>
       <div class="muted">
-        여러 페이지 PDF를 불러와 페이지마다 건물·층을 지정합니다. 같은 건물·층을 다시 등록하면 기존 도면을 대체합니다(도면 수정 시 바뀐 페이지만 지정).<br>
+        여러 페이지 PDF를 불러오면 도면의 실번호와 책갈피(예: L0F01)로 페이지마다 건물·층을 자동 지정합니다. 표시를 확인하고, 비어 있거나 '확인 필요'인 페이지만 직접 고르세요. 같은 건물·층을 다시 등록하면 기존 도면을 대체합니다(도면 수정 시 바뀐 페이지만 지정).<br>
         도면의 실번호(예: 8106호, 305)를 읽어 호실 위치를 자동 등록합니다. 먼저 호실 목록 CSV를 불러와야 합니다.<br>
         PDF는 휴대폰 안에서만 처리되며 외부로 전송되지 않습니다.
       </div>
@@ -326,7 +328,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.15';
+const APP_VER = 'v1.16';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
@@ -801,7 +803,9 @@ const imgOf = p => p.thumb || p.blob;
 /* ---------- 촬영 ---------- */
 $('shootBtn').onclick = () => { if (!curKey()) { toast('호실을 선택하세요'); return; } $('cam').value = ''; $('cam').click(); };
 // 사진 1장 저장 (기본 카메라·연속 촬영·가져오기 공통)
-async function saveCapture(f, quiet) {
+let busyN = 0;   // 사진 저장 중이면 새 버전 자동 적용(새로고침)을 미룸
+async function saveCapture(f, quiet) { busyN++; try { return await saveCapture0(f, quiet); } finally { busyN--; } }
+async function saveCapture0(f, quiet) {
   const room = curKey(), ymd = dateStr();
   if (!room) { toast('호실을 선택하세요'); return null; }
   const seq = takeSeq(room, ymd);
@@ -1204,8 +1208,86 @@ $('pdfIn').onchange = async () => {
   $('pbB').innerHTML = optList(bldgs(), st.b);
   $('pbF').innerHTML = optList(floorsOf($('pbB').value), '', floorLabel);
   $('pbP').innerHTML = optList([...Array(pdfDoc.numPages).keys()].map(i => String(i + 1)), '1', v => v + '쪽');
+  try { await autoAssignPages(); } catch (e) { toast('건물·층 자동 지정 실패: ' + (e && e.message || e), 4000); }
   await renderPages();
 };
+/* ---------- 도면 쪽마다 건물·층 자동 지정 ----------
+   ① 도면 안 실번호(예: 0138호 → L0 1F)가 가장 많이 속한 건물·층
+   ② 책갈피 제목(예: L0F01 → L0 1F, L0B01 → L0 B1F)
+   ①이 있으면 ①, 없으면 ②. 둘이 다르거나 호실 목록에 없는 건물·층이면 비워 두고 사유를 표시 */
+async function pdfMarks() {   // 쪽 index → [책갈피 제목]
+  const out = {};
+  let ol = null; try { ol = await pdfDoc.getOutline(); } catch (e) {}
+  const walk = async items => {
+    for (const it of items || []) {
+      try {
+        let dest = it.dest;
+        if (typeof dest === 'string') dest = await pdfDoc.getDestination(dest);
+        if (Array.isArray(dest) && dest[0] != null) {
+          const i = typeof dest[0] === 'number' ? dest[0] : await pdfDoc.getPageIndex(dest[0]);
+          (out[i] = out[i] || []).push(it.title || '');
+        }
+      } catch (e) {}
+      await walk(it.items);
+    }
+  };
+  await walk(ol);
+  return out;
+}
+function parseMark(t) {   // 'L0F01_…' → {b:'L0', f:'1'}, 'S14B01' → {b:'S14', f:'B1'}. 'L0PH1'·'K16' → null
+  const m = /^([A-Z]+\d*?)([BF])(\d{1,2})(?!\d)/.exec(String(t).toUpperCase().trim());
+  if (!m || +m[3] === 0) return null;
+  return { b: m[1], f: (m[2] === 'B' ? 'B' : '') + (+m[3]) };
+}
+function pageKeyMap() {   // 도면 글자 → 호실들 (예: '0138' → [L0138])
+  const m = new Map();
+  for (const r of rooms) for (const k of new Set([r.room, r.room.replace(/^[A-Z]+/, '')])) {
+    if (k.length < 3) continue;
+    if (!m.has(k)) m.set(k, []); m.get(k).push(r);
+  }
+  return m;
+}
+async function pageVote(pg, km) {
+  const tc = await pg.getTextContent(), cnt = new Map(), seen = new Set();
+  for (const it of tc.items) {
+    for (const t of (it.str || '').toUpperCase().match(/[A-Z0-9]+/g) || []) {
+      const rs = km.get(t); if (!rs || seen.has(t)) continue;
+      seen.add(t);
+      for (const r of rs) { const k = r.bldg + '|' + r.floor; cnt.set(k, (cnt.get(k) || 0) + 1 / rs.length); }
+    }
+  }
+  let best = null, bv = 0, tot = 0;
+  for (const [k, v] of cnt) { tot += v; if (v > bv) { bv = v; best = k; } }
+  if (!best || bv < tot * 0.6 || (bv < 2 && bv < tot)) return null;   // 2개 이상이 60% 넘게 한 층에 모이거나, 1개뿐이면 만장일치
+  const [b, f] = best.split('|'); return { b, f, n: Math.round(bv) };
+}
+async function autoAssignPages() {
+  const marks = await pdfMarks(), km = pageKeyMap(), used = {};
+  const valid = x => x && bldgs().includes(x.b) && floorsOf(x.b).includes(x.f);
+  const lab = x => `${x.b} ${floorLabel(x.f)}`;
+  let ok = 0, chk = 0;
+  for (let i = 0; i < pdfDoc.numPages; i++) {
+    toast(`건물·층 자동 지정 중 ${i + 1}/${pdfDoc.numPages}`, 10000);
+    let vote = null; try { vote = await pageVote(await pdfDoc.getPage(i + 1), km); } catch (e) {}
+    const ms = (marks[i] || []).map(parseMark).filter(Boolean), mk = ms.find(valid) || ms[0] || null;
+    let pick = null, note = '', warn = false;
+    if (vote && mk && (mk.b !== vote.b || mk.f !== vote.f)) { note = `확인 필요: 실번호는 ${lab(vote)}, 책갈피는 ${lab(mk)}`; warn = true; }
+    else if (vote) { pick = vote; note = `자동: 실번호 ${vote.n}개` + (mk ? ' · 책갈피 일치' : ''); }
+    else if (mk && valid(mk)) { pick = mk; note = '자동: 책갈피'; }
+    else if (mk) { note = `호실 목록에 없음: ${lab(mk)}`; warn = true; }
+    else if ((marks[i] || []).length) { note = `자동 인식 못함 (책갈피: ${marks[i][marks[i].length - 1]})`; warn = true; }
+    else { note = '자동 인식 못함'; warn = true; }
+    if (pick) {
+      const k = planKeyOf(pick.b, pick.f);
+      if (used[k] != null) { note = `확인 필요: ${lab(pick)} — ${used[k] + 1}쪽과 중복`; warn = true; pick = null; }
+      else used[k] = i;
+    }
+    pageSel[i] = pick ? { b: pick.b, f: pick.f, note } : { b: '', f: '', note, warn };
+    if (pick) ok++; else chk++;
+  }
+  $('pdfInfo').textContent = `${pdfName} · ${pdfDoc.numPages}쪽 · 자동 지정 ${ok}쪽` + (chk ? ` · 직접 확인 ${chk}쪽` : '');
+  toast(`자동 지정 ${ok}쪽` + (chk ? `, 직접 확인 ${chk}쪽` : ''), 3000);
+}
 $('pbB').onchange = () => { $('pbF').innerHTML = optList(floorsOf($('pbB').value), '', floorLabel); };
 $('pbApply').onclick = () => {
   const b = $('pbB').value, fl = floorsOf(b), i0 = fl.indexOf($('pbF').value), p0 = +$('pbP').value - 1;
@@ -1218,7 +1300,7 @@ $('pbApply').onclick = () => {
 async function renderPages() {
   const box = $('pdfPages');
   box.innerHTML = pageSel.map((_, i) => `<div class="prow" data-p="${i}"><canvas></canvas><span class="pn">${i + 1}쪽</span>
-    <select class="sb" style="flex:1"></select><select class="sf" style="flex:1"></select></div>`).join('');
+    <div class="psel"><div><select class="sb" style="flex:1"></select><select class="sf" style="flex:1"></select></div><div class="pnote"></div></div></div>`).join('');
   renderPageSel();
   for (let i = 0; i < pageSel.length; i++) {   // 페이지 미리보기
     try {
@@ -1237,13 +1319,14 @@ async function renderPageSel() {
     const i = +row.dataset.p, s = pageSel[i];
     row.querySelector('.sb').innerHTML = optList(bldgs(), s.b, null, '건물');
     row.querySelector('.sf').innerHTML = optList(s.b ? floorsOf(s.b) : [], s.f, f => floorLabel(f) + (have.has(planKeyOf(s.b, f)) ? ' (대체)' : ''), '층');
+    const n = row.querySelector('.pnote'); n.textContent = s.note || ''; n.classList.toggle('no', !!s.warn);
   });
 }
 $('pdfPages').addEventListener('change', e => {
   const row = e.target.closest('.prow'); if (!row) return;
   const i = +row.dataset.p;
   if (e.target.classList.contains('sb')) pageSel[i] = { b: e.target.value, f: '' };
-  else pageSel[i].f = e.target.value;
+  else pageSel[i] = { b: pageSel[i].b, f: e.target.value };   // 직접 고치면 자동 지정 메모는 지움
   renderPageSel();
 });
 // 도면 글자에서 호실 위치 찾기. 예: L8106 ← '8106호', '106', 'L8106'
@@ -1360,7 +1443,34 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.body.classList.add('has-bar');
   renderPick(); await fillThumbs(); updateCount();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+  checkUpdate();
 })();
+
+/* ---------- 새 버전 자동 적용 ----------
+   앱을 열 때와 다른 앱에서 돌아올 때 서버(GitHub Pages)의 index.html 버전을 확인해,
+   다르면 새로고침한다. 촬영·저장·도면 등록 중이거나 카메라/갤러리를 연 지 3분 안이면 다음 확인으로 미룸 */
+let pickAt = 0, verBusy = false, verAt = 0;
+$('cam').addEventListener('click', () => { pickAt = Date.now(); });
+$('gal').addEventListener('click', () => { pickAt = Date.now(); });
+function appBusy() {
+  return busyN > 0 || overlays.length > 0 || Date.now() - pickAt < 180000 ||
+    !$('pdfBox').classList.contains('hidden') || $('pdfReg').disabled;
+}
+async function checkUpdate() {
+  if (!/^https?:$/.test(location.protocol) || verBusy || Date.now() - verAt < 60000) return;
+  verBusy = true; verAt = Date.now();
+  try {
+    const r = await fetch(location.pathname, { cache: 'reload' });   // 휴대폰 HTTP 캐시도 새 파일로 갱신
+    const m = r.ok && /const APP_VER = '([^']+)'/.exec(await r.text());
+    if (!m || m[1] === APP_VER) return;
+    fetch('manual.html', { cache: 'reload' }).catch(() => {});
+    if (appBusy()) { toast(`새 버전(${m[1]})이 있습니다. 작업을 마치고 앱을 다시 열면 적용됩니다.`, 4000); verAt = 0; return; }
+    toast(`새 버전 ${m[1]} 적용 중…`, 3000);
+    setTimeout(() => location.reload(), 1200);
+  } catch (e) {
+  } finally { verBusy = false; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 </script>
 </body>
 </html>
