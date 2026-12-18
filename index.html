@@ -328,7 +328,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.17';
+const APP_VER = 'v1.18';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
@@ -1083,14 +1083,9 @@ function selOrig() {
   if (ok.length < all.length) toast(`원본이 없는 ${all.length - ok.length}장은 제외합니다`, 3000);
   return ok;
 }
-// 내보낼 파일: 사진 + 위치 도면
+// 내보낼 파일: 사진만 (v1.18~ 위치 도면은 앱 안에서 보기만 하고 내보내지 않음. locName()은 업로더 호환용으로 남김)
 function entries(list) {
-  const out = [];
-  for (const p of list) {
-    out.push({ name: p.name, blob: p.blob, ts: p.ts });
-    if (p.locImg) out.push({ name: locName(p.name), blob: p.locImg, ts: p.ts });
-  }
-  return out;
+  return list.map(p => ({ name: p.name, blob: p.blob, ts: p.ts }));
 }
 async function markSent(list) { for (const p of list) { p.sent = true; await dbPut(p); } }
 
