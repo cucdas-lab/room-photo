@@ -328,7 +328,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.16';
+const APP_VER = 'v1.17';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
@@ -804,9 +804,10 @@ const imgOf = p => p.thumb || p.blob;
 $('shootBtn').onclick = () => { if (!curKey()) { toast('호실을 선택하세요'); return; } $('cam').value = ''; $('cam').click(); };
 // 사진 1장 저장 (기본 카메라·연속 촬영·가져오기 공통)
 let busyN = 0;   // 사진 저장 중이면 새 버전 자동 적용(새로고침)을 미룸
-async function saveCapture(f, quiet) { busyN++; try { return await saveCapture0(f, quiet); } finally { busyN--; } }
-async function saveCapture0(f, quiet) {
-  const room = curKey(), ymd = dateStr();
+async function saveCapture(f, quiet, shot) { busyN++; try { return await saveCapture0(f, quiet, shot); } finally { busyN--; } }
+// shot: 가져온 사진의 촬영 시각 {ymd:'20261210', ts} — 있으면 그 날짜로 파일 이름을 만든다
+async function saveCapture0(f, quiet, shot) {
+  const room = curKey(), ymd = shot ? shot.ymd : dateStr();
   if (!room) { toast('호실을 선택하세요'); return null; }
   const seq = takeSeq(room, ymd);
   const name = makeName(room, ymd, seq);
@@ -819,7 +820,7 @@ async function saveCapture0(f, quiet) {
       const d = `${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6)}`;
       locImg = await makeLocImg(plan, pin, `${room}  ${d}  ${name}`, planBmp);
     }
-    await dbAdd({ name, room, date: ymd, seq, ts: Date.now(), sent: false, type: 'image/jpeg', blob: f, thumb, pin, planKey, locImg });
+    await dbAdd({ name, room, date: ymd, seq, ts: shot ? shot.ts : Date.now(), sent: false, type: 'image/jpeg', blob: f, thumb, pin, planKey, locImg });
     showLast(thumb || f, name);
   } catch (e) { toast('저장 실패: ' + (e && e.message || e), 4000); return null; }
   renderCur(); updateCount();
@@ -843,12 +844,49 @@ $('cam').onchange = async () => {
 
 /* ---------- 갤러리에서 여러 장 가져오기 (현재 호실·핀으로 저장) ---------- */
 $('importBtn').onclick = () => { if (!curKey()) { toast('호실을 선택하세요'); return; } $('gal').value = ''; $('gal').click(); };
+// JPEG EXIF 촬영 시각 (DateTimeOriginal → DateTimeDigitized → DateTime). 없거나 JPEG가 아니면 null
+async function exifShot(f) {
+  try {
+    const v = new DataView(await f.slice(0, 256 * 1024).arrayBuffer());
+    if (v.getUint16(0) !== 0xFFD8) return null;
+    let o = 2;
+    while (o + 4 <= v.byteLength) {
+      const mk = v.getUint16(o), len = v.getUint16(o + 2);
+      if ((mk & 0xFF00) !== 0xFF00 || mk === 0xFFDA) return null;
+      if (mk === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) {   // 'Exif'
+        const t = o + 10, le = v.getUint16(t) === 0x4949;
+        const u16 = x => v.getUint16(t + x, le), u32 = x => v.getUint32(t + x, le);
+        const tags = ifd => { const r = {}, n = u16(ifd); for (let i = 0; i < n; i++) { const e = ifd + 2 + i * 12; r[u16(e)] = e; } return r; };
+        const str = e => { const n = u32(e + 4), at = n > 4 ? u32(e + 8) : e + 8; let s = ''; for (let i = 0; i < n - 1; i++) s += String.fromCharCode(v.getUint8(t + at + i)); return s; };
+        const ifd0 = tags(u32(4)), ex = ifd0[0x8769] ? tags(u32(ifd0[0x8769] + 8)) : {};
+        const e = ex[0x9003] || ex[0x9004] || ifd0[0x0132]; if (!e) return null;
+        const m = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/.exec(str(e));
+        if (!m || m[1] < '2000') return null;
+        return { ymd: m[1] + m[2] + m[3], ts: new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() };
+      }
+      o += 2 + len;
+    }
+  } catch (e) {}
+  return null;
+}
+const ymdLabel = y => `${y.slice(2, 4)}.${y.slice(4, 6)}.${y.slice(6)}`;
 $('gal').onchange = async () => {
-  const fs = [...$('gal').files].sort((a, b) => a.lastModified - b.lastModified); $('gal').value = '';
+  const fs = [...$('gal').files]; $('gal').value = '';
   if (!fs.length) return;
-  if (!confirm(`${fs.length}장을 ${curKey()} (으)로 저장합니다.` + (plan && st.pin ? '\n현재 핀 위치도 함께 저장됩니다.' : ''))) return;
+  toast('촬영 날짜 확인 중…', 10000);
+  const items = [];
+  for (const f of fs) items.push({ f, shot: await exifShot(f) });
+  items.sort((a, b) => (a.shot ? a.shot.ts : a.f.lastModified) - (b.shot ? b.shot.ts : b.f.lastModified));   // 찍은 순서대로 번호
+  const cnt = {}, none = items.filter(x => !x.shot).length;
+  for (const x of items) if (x.shot) cnt[x.shot.ymd] = (cnt[x.shot.ymd] || 0) + 1;
+  const days = Object.keys(cnt).sort().map(y => `${ymdLabel(y)} ${cnt[y]}장`);
+  const msg = `${fs.length}장을 ${curKey()} (으)로 저장합니다.\n파일 이름 날짜: ` +
+    (days.length ? '사진 촬영일 ' + days.join(', ') : '') +
+    (none ? (days.length ? ' / ' : '') + `촬영일 없는 ${none}장은 ${ymdLabel(dateStr())}` : '') +
+    (plan && st.pin ? '\n현재 핀 위치도 함께 저장됩니다.' : '');
+  if (!confirm(msg)) return;
   let n = 0;
-  for (const f of fs) { toast(`가져오는 중 ${n + 1}/${fs.length}`, 10000); if (await saveCapture(f, true)) n++; }
+  for (const x of items) { toast(`가져오는 중 ${n + 1}/${items.length}`, 10000); if (await saveCapture(x.f, true, x.shot)) n++; }
   toast(`${n}장 가져옴`);
 };
 
