@@ -11,10 +11,11 @@
   :root { --main:#1f4e79; --bg:#f3f5f8; --line:#d5dbe3; --text:#1b1f24; --sub:#5b6573; --ok:#2e7d32; --warn:#c62828; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif; background:var(--bg); color:var(--text); font-size:16px; }
-  header { background:var(--main); color:#fff; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:5; }
+  .topbar { position:sticky; top:0; z-index:5; }   /* v1.25: 제목+탭을 함께 화면 위에 고정 */
+  header { background:var(--main); color:#fff; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; }
   header h1 { font-size:18px; margin:0; }
   header small { opacity:.8; font-size:12px; }
-  nav { display:flex; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:48px; z-index:4; }
+  nav { display:flex; background:#fff; border-bottom:1px solid var(--line); }
   nav button { flex:1; border:0; background:none; padding:12px 0; font-size:15px; color:var(--sub); border-bottom:3px solid transparent; }
   nav button.on { color:var(--main); border-bottom-color:var(--main); font-weight:700; }
   main { padding:12px; max-width:640px; margin:0 auto; }
@@ -191,6 +192,7 @@
 </style>
 </head>
 <body>
+<div class="topbar">
 <header>
   <div><h1>호실 사진</h1><small id="verLbl"></small></div>
   <small id="cntLbl"></small>
@@ -200,6 +202,7 @@
   <button data-tab="list">사진 목록</button>
   <button data-tab="setup">설정</button>
 </nav>
+</div>
 
 <main>
   <!-- 촬영 -->
@@ -405,7 +408,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.24';
+const APP_VER = 'v1.25';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
