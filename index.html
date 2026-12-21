@@ -211,6 +211,13 @@
       <div class="muted">호실 목록이 없습니다. <b>설정</b> 탭에서 호실 목록 CSV 파일을 불러오세요.</div>
     </div>
 
+    <div class="card hidden" id="dirBar">
+      <div class="row" style="align-items:center">
+        <div class="muted" style="flex:1" id="dirBarMsg">저장 폴더 사용을 허용해야 사진이 갤러리 앨범에도 저장됩니다.</div>
+        <button class="btn main" style="flex:none;width:90px" id="dirAllow">허용</button>
+      </div>
+    </div>
+
     <div class="card" id="pickCard">
       <div class="curtop">
         <div class="curinfo">
@@ -291,6 +298,18 @@
       <h2>사용 안내</h2>
       <div class="muted">촬영부터 내보내기·정리까지 사용 방법을 봅니다.</div>
       <a class="btn" href="manual.html" target="_blank" rel="noopener" style="width:100%;margin-top:10px;text-decoration:none">사용 안내 열기</a>
+    </div>
+    <div class="card">
+      <h2>갤러리 앨범에 저장</h2>
+      <div class="muted">
+        폴더를 한 번 고르면 촬영·가져오기한 사진을 그 폴더에도 같은 파일 이름으로 자동 저장합니다. 갤러리에 그 폴더 이름의 앨범으로 보입니다.<br>
+        Pictures 안에 새 폴더(예: 호실사진)를 만들어 고르세요. 앱을 다시 열면 처음 촬영 전에 '허용'을 한 번 눌러야 합니다.
+      </div>
+      <div class="muted" id="dirInfo" style="margin-top:8px"></div>
+      <div class="toolbar" style="margin-top:8px">
+        <button class="btn main" id="dirPick">저장 폴더 고르기</button>
+        <button class="btn" id="dirOff">사용 안 함</button>
+      </div>
     </div>
     <div class="card">
       <h2>호실 목록 불러오기</h2>
@@ -408,7 +427,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.25';
+const APP_VER = 'v1.26';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
@@ -963,8 +982,81 @@ async function fillThumbs() {
 }
 const imgOf = p => p.thumb || p.blob;
 
+/* ---------- 갤러리 앨범 폴더 저장 (v1.26, File System Access API) ---------- */
+// 고른 폴더 핸들은 별도 DB(roomPhotoDir)에 보관. 크롬을 다시 열면 권한이 'prompt' 로 돌아가므로 사용자가 누를 때 다시 요청
+const dirOK = 'showDirectoryPicker' in window;
+let dirH = null, dirPerm = '';   // dirPerm: '' (폴더 없음) | 'granted' | 'prompt' | 'denied'
+const dirDB = () => new Promise((ok, no) => {
+  const r = indexedDB.open('roomPhotoDir', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('h');
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+});
+async function dirStore(v) {
+  const d = await dirDB();
+  await new Promise(ok => { const t = d.transaction('h', 'readwrite'); v ? t.objectStore('h').put(v, 'dir') : t.objectStore('h').delete('dir'); t.oncomplete = ok; t.onerror = ok; });
+}
+async function dirLoad() {
+  if (!dirOK) { renderDir(); return; }
+  try {
+    const d = await dirDB();
+    dirH = await new Promise(ok => { const q = d.transaction('h').objectStore('h').get('dir'); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); });
+  } catch (e) { dirH = null; }
+  await dirCheck();
+}
+async function dirCheck() {
+  dirPerm = '';
+  if (dirH) { try { dirPerm = await dirH.queryPermission({ mode: 'readwrite' }); } catch (e) { dirPerm = 'denied'; } }
+  renderDir();
+}
+function renderDir() {
+  $('dirBar').classList.toggle('hidden', !(dirH && dirPerm !== 'granted'));
+  $('dirInfo').innerHTML = !dirOK ? '이 브라우저는 폴더 저장을 지원하지 않습니다 (안드로이드 크롬 최신 버전 필요).'
+    : !dirH ? '사용 안 함 — 사진은 앱 안에만 저장됩니다.'
+    : `저장 폴더: <b>${dirH.name}</b> · ` + (dirPerm === 'granted' ? '저장 중' : '허용 필요 (촬영 탭의 허용 버튼)');
+  $('dirPick').disabled = !dirOK; $('dirOff').disabled = !dirH;
+}
+// 사용자가 누른 직후에만 호출 (권한 요청 창은 누름 동작이 있어야 뜸)
+async function dirAsk() {
+  if (!dirH || dirPerm === 'granted') return;
+  try { dirPerm = await dirH.requestPermission({ mode: 'readwrite' }); } catch (e) { dirPerm = 'denied'; }
+  renderDir();
+  toast(dirPerm === 'granted' ? '저장 폴더 허용됨: ' + dirH.name : '저장 폴더를 허용하지 않아 사진은 앱 안에만 저장됩니다', 3000);
+}
+let dirWarned = false;
+async function dirWrite(name, blob) {
+  if (!dirH) return;
+  if (dirPerm !== 'granted') {
+    if (!dirWarned) { dirWarned = true; toast('저장 폴더 허용 전이라 앱 안에만 저장했습니다', 3000); }
+    return;
+  }
+  try {
+    const fh = await dirH.getFileHandle(name, { create: true });
+    const w = await fh.createWritable(); await w.write(blob); await w.close();
+  } catch (e) {
+    toast('폴더 저장 실패: ' + (e && e.message || e), 4000);
+    await dirCheck();
+  }
+}
+$('dirPick').onclick = async () => {
+  try {
+    const h = await window.showDirectoryPicker({ mode: 'readwrite', id: 'roomphoto', startIn: 'pictures' });
+    dirH = h; await dirStore(h); dirWarned = false; await dirCheck();
+    toast('저장 폴더: ' + h.name);
+  } catch (e) { if (e && e.name !== 'AbortError') toast('폴더 고르기 실패: ' + (e.message || e), 4000); }
+};
+$('dirOff').onclick = async () => {
+  if (!confirm('갤러리 앨범 저장을 끕니다. 이미 폴더에 저장한 사진은 그대로 남습니다.')) return;
+  dirH = null; dirPerm = ''; await dirStore(null); renderDir();
+};
+$('dirAllow').onclick = dirAsk;
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && dirH) dirCheck(); });
+
 /* ---------- 촬영 ---------- */
-$('shootBtn').onclick = () => { if (!curKey()) { toast('호실을 선택하세요'); return; } $('cam').value = ''; $('cam').click(); };
+$('shootBtn').onclick = async () => {
+  if (!curKey()) { toast('호실을 선택하세요'); return; }
+  if (dirH && dirPerm !== 'granted') { await dirAsk(); if (dirPerm === 'granted') { toast('허용됨 — 📷 한 장을 다시 누르세요'); return; } }
+  $('cam').value = ''; $('cam').click();
+};
 // 사진 1장 저장 (기본 카메라·연속 촬영·가져오기 공통)
 let busyN = 0;   // 사진 저장 중이면 새 버전 자동 적용(새로고침)을 미룸
 async function saveCapture(f, quiet, shot) { busyN++; try { return await saveCapture0(f, quiet, shot); } finally { busyN--; } }
@@ -984,6 +1076,7 @@ async function saveCapture0(f, quiet, shot) {
       locImg = await makeLocImg(plan, pin, `${room}  ${d}  ${name}`, planBmp);
     }
     await dbAdd({ name, room, date: ymd, seq, ts: shot ? shot.ts : Date.now(), sent: false, type: 'image/jpeg', blob: f, thumb, pin, planKey, locImg });
+    await dirWrite(name, f);   // 갤러리 앨범 폴더에도 저장 (지정했을 때만)
     showLast(thumb || f, name);
   } catch (e) { toast('저장 실패: ' + (e && e.message || e), 4000); return null; }
   renderCur(); updateCount();
@@ -1006,7 +1099,11 @@ $('cam').onchange = async () => {
 };
 
 /* ---------- 갤러리에서 여러 장 가져오기 (현재 호실·핀으로 저장) ---------- */
-$('importBtn').onclick = () => { if (!curKey()) { toast('호실을 선택하세요'); return; } $('gal').value = ''; $('gal').click(); };
+$('importBtn').onclick = async () => {
+  if (!curKey()) { toast('호실을 선택하세요'); return; }
+  if (dirH && dirPerm !== 'granted') { await dirAsk(); if (dirPerm === 'granted') { toast('허용됨 — 가져오기를 다시 누르세요'); return; } }
+  $('gal').value = ''; $('gal').click();
+};
 // JPEG EXIF 촬영 시각 (DateTimeOriginal → DateTimeDigitized → DateTime). 없거나 JPEG가 아니면 null
 async function exifShot(f) {
   try {
@@ -1111,7 +1208,7 @@ async function camGrab() {
   c.getContext('2d').drawImage(v, 0, 0);
   return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.92));
 }
-$('burstBtn').onclick = camOpen;
+$('burstBtn').onclick = async () => { if (dirH && dirPerm !== 'granted') await dirAsk(); camOpen(); };
 // 연속촬영 중 호실 번호 입력: 전체 건물에서 검색 (숫자만 입력해도 됨: 8201 → L8201)
 function camPickHide() { $('camPick').classList.add('hidden'); }
 $('camRoomBtn').onclick = () => {
@@ -1692,7 +1789,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   await openDB();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
   document.body.classList.add('has-bar');
-  renderPick(); await fillThumbs(); updateCount();
+  renderPick(); dirLoad(); await fillThumbs(); updateCount();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
   checkUpdate();
 })();
