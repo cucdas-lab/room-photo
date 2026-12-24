@@ -427,7 +427,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.26';
+const APP_VER = 'v1.27';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
@@ -1757,7 +1757,7 @@ $('planList').onclick = async e => {
   toast(`도면 ${keys.length}개 삭제`); renderPlanList(); planSync(true);
 };
 
-/* ---------- (삭제됨) 두레이 연결 시험: 예전 버전에서 저장한 토큰을 지움 ---------- */
+/* ---------- (삭제됨) 외부 연결 시험: 예전 버전에서 저장한 값을 지움 ---------- */
 try { localStorage.removeItem('dooray'); } catch (e) {}
 
 /* ---------- 접기/펼치기 ---------- */
