@@ -252,7 +252,7 @@
       <button class="foldhead" data-fold="planBody"><span id="planTitle">도면</span><span class="sum" id="planSum"></span><span class="arw">▾</span></button>
       <div id="planBody" class="foldbody hidden">
       <div class="flnav"><button class="btn" id="flDown">◀</button><select id="flSel" aria-label="도면 건물·층 선택"></select><button class="btn" id="flUp">▶</button></div>
-      <div class="muted flhint">길게 누르기(1초): 핀 · 끌기: 이동 · 두 손가락: 확대</div>
+      <div class="muted flhint">길게 누르기(0.5초): 핀 · 끌기: 이동 · 두 손가락: 확대</div>
       <select class="chkonly" id="chkRoom" aria-label="위치를 고칠 호실" style="margin-top:6px;font-size:15px;padding:7px"></select>
       <div class="planbox" id="planBox"><img id="planImg" alt=""><div class="msg hidden" id="planMsg"></div></div>
       <div class="planbar">
@@ -427,7 +427,7 @@
 </div>
 
 <script>
-const APP_VER = 'v1.27';
+const APP_VER = 'v1.28';
 document.getElementById('verLbl').textContent = APP_VER;
 const $ = id => document.getElementById(id);
 const LS = {
@@ -784,12 +784,12 @@ function renderMiss() {
     : `<b style="color:var(--warn)">위치 없음 ${miss.length}개</b> <span class="muted">(눌러서 선택 → 도면에 핀 → 등록)</span><br>` +
       miss.map(r => `<button data-miss="${r}" class="${!st.multi && st.r === r ? 'on' : ''}">${r}</button>`).join('');
 }
-// 터치 (v1.24): 1초 길게 누르기 = 핀(+진동), 한 손가락 끌기 = 이동, 두 손가락 = 이동·확대/축소. 짧게 누르면 안내만
+// 터치 (v1.24, v1.28부터 0.5초): 길게 누르기 = 핀(+진동), 한 손가락 끌기 = 이동, 두 손가락 = 이동·확대/축소. 짧게 누르면 안내만
 // PC 마우스: 클릭 = 핀, 끌기 = 이동, 휠 = 확대/축소
 (() => {
   const box = $('planBox'), pts = new Map();
   let start = null, moved = false, pinch = null, holdT = null;
-  const HOLD_MS = 1000;
+  const HOLD_MS = 500;
   const stopHold = () => { clearTimeout(holdT); holdT = null; };
   const rect = () => box.getBoundingClientRect();
   box.addEventListener('pointerdown', e => {
@@ -840,7 +840,7 @@ function renderMiss() {
       stopHold();
       if (!moved && start && !start.done) {
         if (start.mouse) { const r = rect(); tapAt(e.clientX - r.left, e.clientY - r.top); }
-        else toast('핀은 1초 동안 길게 누르세요', 1500);
+        else toast('핀은 0.5초 동안 길게 누르세요', 1500);
       }
       start = null; pinch = null;
     }
